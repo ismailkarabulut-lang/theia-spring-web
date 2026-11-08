@@ -311,53 +311,6 @@ app.post('/api/harita/konumlar/sifirla', (_req, res) => {
   }
 });
 
-/* ---- yerel model köprüsü: ollama :11434 (yardımcı işçi, bulut değil) ---- */
-const OLLAMA = 'http://127.0.0.1:11434';
-const YEREL_MODEL = process.env.THEIA_YEREL_MODEL || 'qwen2.5:3b-instruct';
-
-app.get('/api/yerel/durum', async (_req, res) => {
-  try {
-    const r = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(4000) });
-    const d = await r.json();
-    res.json({ model: YEREL_MODEL, yuklu: (d.models || []).map((m) => m.name), hazir: (d.models || []).some((m) => m.name.startsWith(YEREL_MODEL.split(':')[0])) });
-  } catch (e) {
-    res.status(503).json({ hata: `ollama yok: ${e?.message || e}` });
-  }
-});
-
-app.post('/api/yerel', async (req, res) => {
-  const mesaj = String(req.body?.mesaj || '').trim();
-  if (!mesaj) return res.status(400).json({ hata: 'mesaj boş' });
-  const sistem = String(req.body?.sistem || 'Kısa ve net yanıt ver. Türkçe şart değil.');
-  const basla = Date.now();
-  try {
-    const r = await fetch(`${OLLAMA}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: req.body?.model || YEREL_MODEL,
-        stream: false,
-        options: { temperature: 0.3, num_predict: Number(req.body?.maxToken || 512) },
-        messages: [{ role: 'system', content: sistem }, { role: 'user', content: mesaj }],
-      }),
-      signal: AbortSignal.timeout(300000),
-    });
-    const d = await r.json();
-    if (!r.ok) return res.status(502).json({ hata: d?.error || `ollama HTTP ${r.status}` });
-    const sure = Date.now() - basla;
-    const uretimMs = d.eval_duration ? d.eval_duration / 1e6 : null;
-    res.json({
-      cevap: d.message?.content || '',
-      sureMs: sure,
-      token: d.eval_count || 0,
-      tokS: uretimMs && d.eval_count ? Math.round((d.eval_count / (uretimMs / 1000)) * 10) / 10 : null,
-      model: d.model,
-    });
-  } catch (e) {
-    res.status(502).json({ hata: `ollama ulaşılamadı: ${e?.message || e}` });
-  }
-});
-
 app.get('/api/olaylar', async (_req, res) => {
   const basla = Date.now();
   const { olaylar, gruplar, hata } = olaylariTopla();
