@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Roboto Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-cockpit-bg: #03020A;
+  --color-cockpit-surface: #14121e;
+  --color-cockpit-panel: rgba(255, 255, 255, 0.03);
+  --color-cockpit-panel-elevated: rgba(255, 255, 255, 0.06);
+  --color-cockpit-border: rgba(255, 255, 255, 0.10);
+  --color-cockpit-border-bright: rgba(255, 255, 255, 0.20);
+  
+  --color-signal-purple: #7C6EF5;
+  --color-signal-purple-hover: #978BFA;
+  --color-signal-teal: #2DD4BF;
+  --color-signal-orange: #EF9F27;
+  --color-signal-red: #E85D24;
+  --color-signal-blue: #4FA8D5;
+  --color-signal-gold: #E8B86D;
+  --color-signal-green: #1D9E75;
+
+  --color-text-primary: #FFFFFF;
+  --color-text-muted: #908DA9;
+  --color-text-dim: #48465B;
+}
+
+body {
+  font-family: 'Roboto Flex', sans-serif;
+  background-color: #03020A;
+  color: #e6e0f2;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Custom scrollbar for high-density instrument cockpit */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #03020A;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #7C6EF5;
+}
+
+/* Zero shadow and signal glow rules from design spec */
+.signal-glow-teal {
+  box-shadow: 0 0 9px #2DD4BF;
+}
+.signal-glow-green {
+  box-shadow: 0 0 9px #1D9E75;
+}
+.signal-glow-purple {
+  box-shadow: 0 0 9px #7C6EF5;
+}
+.signal-glow-red {
+  box-shadow: 0 0 9px #E85D24;
+}
+.signal-glow-orange {
+  box-shadow: 0 0 9px #EF9F27;
+}
+

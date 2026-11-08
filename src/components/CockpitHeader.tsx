@@ -1,0 +1,215 @@
+import React, { useEffect, useState } from 'react';
+import { StatusPill } from './StatusPill';
+import { formatTurkishNumber } from '../utils/telemetry';
+import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play } from 'lucide-react';
+
+export type SectorTab = 'telemetry' | 'nodes' | 'security' | 'terminal' | 'calibration';
+
+interface CockpitHeaderProps {
+  activeSector: SectorTab;
+  onSelectSector: (sector: SectorTab) => void;
+  latencyMs: number;
+  overallStatus: 'ok' | 'warn' | 'bad';
+  isLive: boolean;
+  onToggleLive: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  alertCount: number;
+}
+
+export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
+  activeSector,
+  onSelectSector,
+  latencyMs,
+  overallStatus,
+  isLive,
+  onToggleLive,
+  soundEnabled,
+  onToggleSound,
+  alertCount,
+}) => {
+  const [timeStr, setTimeStr] = useState<string>('');
+
+  useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      const ms = String(Math.floor(now.getMilliseconds() / 10)).padStart(2, '0');
+      setTimeStr(`${hours}:${minutes}:${seconds}.${ms}`);
+    };
+    updateTime();
+    const interval = setInterval(updateTime, 50);
+    return () => clearInterval(interval);
+  }, []);
+
+  const sectors: { id: SectorTab; label: string; sectorCode: string; icon: React.ReactNode }[] = [
+    {
+      id: 'telemetry',
+      label: 'GENEL BAKIŞ',
+      sectorCode: 'SEKTÖR 01',
+      icon: <Activity className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'nodes',
+      label: 'DÜĞÜM MATRİSİ',
+      sectorCode: 'SEKTÖR 02',
+      icon: <Cpu className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'security',
+      label: 'GÜVENLİK',
+      sectorCode: 'SEKTÖR 03',
+      icon: <ShieldAlert className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'terminal',
+      label: 'KOMUT KONSOLU',
+      sectorCode: 'SEKTÖR 04',
+      icon: <Terminal className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'calibration',
+      label: 'KALİBRASYON',
+      sectorCode: 'SEKTÖR 05',
+      icon: <Sliders className="w-3.5 h-3.5" />,
+    },
+  ];
+
+  return (
+    <header className="w-full border-b border-white/10 bg-[#03020A]/95 backdrop-blur-md sticky top-0 z-50 select-none">
+      {/* Top Telemetric Status Bar */}
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-y-2 border-b border-white/5">
+        {/* Left: Brand Identity & Telemetry Node */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {/* Live Indicator Dot per design spec: 6px solid circle with 9px glow */}
+            <span
+              className={`w-1.5 h-1.5 rounded-full transition-all ${
+                isLive
+                  ? overallStatus === 'bad'
+                    ? 'bg-[#E85D24] signal-glow-red animate-pulse'
+                    : overallStatus === 'warn'
+                    ? 'bg-[#EF9F27] signal-glow-orange animate-pulse'
+                    : 'bg-[#2DD4BF] signal-glow-teal'
+                  : 'bg-[#48465B]'
+              }`}
+            />
+            <div className="flex flex-col">
+              <span className="font-mono text-[9px] font-extrabold tracking-[2px] text-[#7C6EF5] uppercase">
+                AVİYONİK KONSOL
+              </span>
+              <h1 className="font-sans text-[15px] sm:text-[16px] font-bold text-white tracking-tight leading-none">
+                COGNITIVE COCKPIT
+              </h1>
+            </div>
+          </div>
+
+          <div className="h-4 w-px bg-white/10 hidden sm:block" />
+
+          {/* Connection Pulse */}
+          <div className="hidden sm:flex items-center gap-2">
+            <span className="font-mono text-[10px] text-[#908DA9] uppercase">
+              BAĞLANTI:
+            </span>
+            <span className="font-mono text-[11px] font-semibold text-[#2DD4BF]">
+              {isLive ? 'AKTİF' : 'DURDURULDU'}
+            </span>
+          </div>
+
+          <StatusPill
+            status={overallStatus}
+            label={overallStatus === 'ok' ? 'NOMİNAL' : overallStatus === 'warn' ? 'UYARI' : 'KRİTİK'}
+          />
+        </div>
+
+        {/* Right: Telemetric Gauges & Actions */}
+        <div className="flex items-center gap-3 sm:gap-4">
+          {/* Latency */}
+          <div className="flex items-center gap-1.5 font-mono text-[11px]">
+            <span className="text-[#908DA9] uppercase">GECİKME:</span>
+            <span className="text-white font-bold">
+              {formatTurkishNumber(latencyMs, 'ms')}
+            </span>
+          </div>
+
+          <div className="h-4 w-px bg-white/10" />
+
+          {/* Live Clock */}
+          <div className="flex items-center gap-1.5 font-mono text-[11px]">
+            <span className="text-[#908DA9] hidden md:inline">ZAMAN:</span>
+            <span className="text-[#2DD4BF] font-semibold">{timeStr}</span>
+          </div>
+
+          <div className="h-4 w-px bg-white/10" />
+
+          {/* Sound Synthesizer Toggle */}
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={soundEnabled ? 'Aviyonik sesi kapat' : 'Aviyonik sesi aç'}
+            title={soundEnabled ? 'Aviyonik sinyal tonları aktif' : 'Sinyal tonları kapalı'}
+            className={`w-7 h-7 rounded-[8px] flex items-center justify-center border transition-colors ${
+              soundEnabled
+                ? 'border-[#7C6EF5]/50 bg-[#7C6EF5]/15 text-[#c6bfff]'
+                : 'border-white/10 bg-white/[0.02] text-[#908DA9] hover:text-white'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          </button>
+
+          {/* Pause / Resume Live Stream */}
+          <button
+            type="button"
+            onClick={onToggleLive}
+            aria-label={isLive ? 'Telemetriyi duraklat' : 'Telemetriyi devam ettir'}
+            title={isLive ? 'Telemetri akışını dondur' : 'Telemetri akışını başlat'}
+            className={`w-7 h-7 rounded-[8px] flex items-center justify-center border transition-colors ${
+              isLive
+                ? 'border-white/10 bg-white/[0.02] text-[#2DD4BF] hover:bg-white/[0.05]'
+                : 'border-[#EF9F27]/50 bg-[#EF9F27]/15 text-[#EF9F27]'
+            }`}
+          >
+            {isLive ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Primary Sector Navigation Bar */}
+      <nav
+        aria-label="Sektör Gezintisi"
+        className="max-w-[1440px] mx-auto px-2 sm:px-4 flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none py-1.5"
+      >
+        {sectors.map((sector) => {
+          const isActive = activeSector === sector.id;
+          return (
+            <button
+              key={sector.id}
+              type="button"
+              onClick={() => onSelectSector(sector.id)}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-[9px] border transition-all shrink-0 font-mono text-[11px] uppercase cursor-pointer ${
+                isActive
+                  ? 'border-[#7C6EF5] bg-white/[0.05] text-white font-bold'
+                  : 'border-transparent text-[#908DA9] hover:text-white hover:bg-white/[0.02]'
+              }`}
+            >
+              <span className={isActive ? 'text-[#7C6EF5]' : 'text-[#48465B]'}>
+                {sector.icon}
+              </span>
+              <span className="text-[9px] text-[#48465B] hidden md:inline">
+                {sector.sectorCode}
+              </span>
+              <span>{sector.label}</span>
+              {sector.id === 'security' && alertCount > 0 && (
+                <span className="w-4 h-4 rounded-full bg-[#E85D24] text-[9px] font-bold text-white flex items-center justify-center">
+                  {alertCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+    </header>
+  );
+};

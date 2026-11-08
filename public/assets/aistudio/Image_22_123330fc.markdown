@@ -1,0 +1,223 @@
+---
+name: Cognitive Cockpit
+colors:
+  surface: '#14121e'
+  surface-dim: '#14121e'
+  surface-bright: '#3a3745'
+  surface-container-lowest: '#0f0d18'
+  surface-container-low: '#1c1a26'
+  surface-container: '#201e2b'
+  surface-container-high: '#2b2835'
+  surface-container-highest: '#363340'
+  on-surface: '#e6e0f2'
+  on-surface-variant: '#c8c4d6'
+  inverse-surface: '#e6e0f2'
+  inverse-on-surface: '#312f3c'
+  outline: '#928fa0'
+  outline-variant: '#474554'
+  surface-tint: '#c6bfff'
+  primary: '#c6bfff'
+  on-primary: '#2800a0'
+  primary-container: '#8c80ff'
+  on-primary-container: '#22008d'
+  inverse-primary: '#5848cf'
+  secondary: '#44e2cd'
+  on-secondary: '#003731'
+  secondary-container: '#03c6b2'
+  on-secondary-container: '#004d44'
+  tertiary: '#ffb95d'
+  on-tertiary: '#462a00'
+  tertiary-container: '#c98100'
+  on-tertiary-container: '#3d2400'
+  error: '#ffb4ab'
+  on-error: '#690005'
+  error-container: '#93000a'
+  on-error-container: '#ffdad6'
+  primary-fixed: '#e4dfff'
+  primary-fixed-dim: '#c6bfff'
+  on-primary-fixed: '#160066'
+  on-primary-fixed-variant: '#402bb6'
+  secondary-fixed: '#62fae3'
+  secondary-fixed-dim: '#3cddc7'
+  on-secondary-fixed: '#00201c'
+  on-secondary-fixed-variant: '#005047'
+  tertiary-fixed: '#ffddb7'
+  tertiary-fixed-dim: '#ffb95d'
+  on-tertiary-fixed: '#2a1700'
+  on-tertiary-fixed-variant: '#653e00'
+  background: '#14121e'
+  on-background: '#e6e0f2'
+  surface-variant: '#363340'
+  surface-panel: rgba(255, 255, 255, 0.03)
+  border-hairline: rgba(255, 255, 255, 0.10)
+  text-primary: '#FFFFFF'
+  text-muted: '#908DA9'
+  text-dim: '#48465B'
+  neon-red: '#E85D24'
+  neon-blue: '#4FA8D5'
+  neon-pink: '#C77DFF'
+  neon-gold: '#E8B86D'
+  neon-green: '#1D9E75'
+typography:
+  headline-lg:
+    fontFamily: Roboto Flex
+    fontSize: 26px
+    fontWeight: '700'
+    lineHeight: 32px
+    letterSpacing: -0.7px
+  headline-lg-mobile:
+    fontFamily: Roboto Flex
+    fontSize: 22px
+    fontWeight: '700'
+    lineHeight: 28px
+    letterSpacing: -0.5px
+  headline-md:
+    fontFamily: Roboto Flex
+    fontSize: 20px
+    fontWeight: '800'
+    lineHeight: 26px
+    letterSpacing: 0.5px
+  headline-sm:
+    fontFamily: Roboto Flex
+    fontSize: 15px
+    fontWeight: '700'
+    lineHeight: 20px
+    letterSpacing: 0.3px
+  body-lg:
+    fontFamily: Roboto Flex
+    fontSize: 14px
+    fontWeight: '500'
+    lineHeight: 20px
+  body-md:
+    fontFamily: Roboto Flex
+    fontSize: 13.5px
+    fontWeight: '400'
+    lineHeight: 19px
+  body-sm:
+    fontFamily: Roboto Flex
+    fontSize: 12px
+    fontWeight: '400'
+    lineHeight: 16px
+  label-eyebrow:
+    fontFamily: JetBrains Mono
+    fontSize: 10px
+    fontWeight: '800'
+    lineHeight: 12px
+    letterSpacing: 2.5px
+  label-gauge:
+    fontFamily: JetBrains Mono
+    fontSize: 19px
+    fontWeight: '700'
+    lineHeight: 24px
+    letterSpacing: -0.5px
+  label-mono:
+    fontFamily: JetBrains Mono
+    fontSize: 11px
+    fontWeight: '500'
+    lineHeight: 14px
+    letterSpacing: 0px
+  label-micro:
+    fontFamily: Roboto Flex
+    fontSize: 10px
+    fontWeight: '600'
+    lineHeight: 12px
+    letterSpacing: 0.3px
+rounded:
+  sm: 0.125rem
+  DEFAULT: 0.25rem
+  md: 0.375rem
+  lg: 0.5rem
+  xl: 0.75rem
+  full: 9999px
+spacing:
+  gutter: 0.75rem
+  gutter-mobile: 0.5rem
+  margin: 1rem
+  margin-mobile: 0.75rem
+  space-xs: 0.25rem
+  space-sm: 0.5rem
+  space-md: 0.75rem
+  space-lg: 0.875rem
+  space-xl: 1.125rem
+---
+
+## Brand & Style
+
+This design system defines an authoritative, dark-mode cognitive cockpit tailored for mission-critical instruments, telemetric monitoring, and high-density technical analysis. Inspired by aerospace avionics and control room consoles operating in low-light environments, the aesthetic balances extreme restraint with precision signal illumination.
+
+Key stylistic principles:
+- **Utilitarian Brutalism & Instrument Panel Logic:** UI components exist strictly to deliver signal. There are no decorative gradient fields, no skeuomorphic drop shadows, and no playful illustrations or emojis.
+- **Tone & Mood:** Quiet, observant, uncompromising, and clinical. The void black expanse allows high-contrast data readouts and chromatic neon signals to communicate immediate operational states.
+- **Copy & Voice:** Technical brevity in Turkish using 1–3 word imperative or nominative labels (e.g., `BAĞLANTI AKTİF`, `BELLEK YÜKÜ`, `HATA PROTOKOLÜ`). Conversational pleasantries, marketing flourishes, and exclamation marks are strictly forbidden.
+
+## Colors
+
+The palette enforces a strict hierarchy tailored for OLED screens and dark-field telemetry:
+- **Base Surface (`#03020A`):** Pure void black serving as the low-energy backdrop. Never substitute pure `#000000` or washed grays.
+- **Primary Signal (`#7C6EF5` / PurpleNeon):** Governs focused interactive states, primary actions, and brand identification.
+- **Secondary Signal (`#2DD4BF` / TealNeon):** Reserved for live telemetry, nominal pulses, and active streams.
+- **Functional Semantics:**
+  - `OrangeNeon` (`#EF9F27`): Warnings, elevated metric thresholds, and contextual highlights.
+  - `RedNeon` (`#E85D24`): Critical alerts, disconnections, and destructive actions.
+  - `BlueNeon` (`#4FA8D5`): Raw data, input telemetry, and network protocol streams.
+  - `GoldNeon` (`#E8B86D`): Long-term storage, archival status, and privileged nodes.
+  - `GreenNeon` (`#1D9E75`): Fully synchronized system health indicators.
+- **Surface & Hairline Disciplines:** Cards and panels strictly rely on `rgba(255, 255, 255, 0.03)`. Structural separation is achieved solely via 1px hairlines at `rgba(255, 255, 255, 0.10)` (`#1AFFFFFF`). Luminescence is reserved solely as a status signal (e.g., active telemetry dots), never applied as an ambient decorative background glow.
+
+## Typography
+
+Typography prioritizes tabular legibility and instant telemetry scanning:
+- **Role Allocation:** Roboto Flex drives primary structural headings and human-readable descriptive text. JetBrains Mono drives machine identifiers, port addresses, runtime codes, numerical telemetry readouts, status pills, and uppercase section eyebrows.
+- **Eyebrow + Heading Signature:** Every operational sector must lead with a 10px uppercase tracking-expanded label (`label-eyebrow`) colored with the active section accent, directly preceding a high-contrast heading.
+- **Formatting Protocols:** All numerical metrics use Turkish notation (`1.024,50 ms`). Never display isolated naked numbers without an explicit unit indicator (`KB/s`, `ms`, `RPM`, `%`).
+- **Hierarchy via Weight:** Do not use italics for emphasis. Hierarchy is established exclusively between weight steps (400 vs 700/800) and optical color contrast (`text-primary` vs `text-muted` vs `text-dim`).
+
+## Layout & Spacing
+
+The design system operates on an immutable 4px base rhythm:
+- **Standard Scale:** 4px (`space-xs`), 8px (`space-sm`), 12px (`space-md`), 14px (`space-lg`), 18px (`space-xl`), scaling upward to 22px and 26px for major sector breaks.
+- **Screen Budget & Density:** Headers and badge strips are restricted to a combined maximum vertical allowance of two lines. Vertical scroll real estate is allocated strictly to actionable telemetry and instrumentation.
+- **Grid Structure:** Android handheld viewports use a 4-column compact grid with 12px margins and 8px gutters. Foldables and larger tablet cockpits scale to 8 or 12 columns with 16px margins, preserving consistent telemetry panel heights across each row to maintain clean left-to-right eye-tracking paths.
+
+## Elevation & Depth
+
+Depth is established strictly through luminous transmittance and boundary definition rather than drop shadows:
+- **Zero-Shadow Rule:** Ambient drop shadows, skeuomorphic bevels, and blurred diffuse elevations are forbidden. 
+- **Tonal Layers:** Baseline depth sits at `#03020A`. Structural panels use an ultra-translucent white wash `rgba(255, 255, 255, 0.03)`. Nested sub-panels or elevated focus states transition to a slightly higher optical density `rgba(255, 255, 255, 0.06)`.
+- **Structural Boundary:** Every elevation level is framed by a razor-sharp 1px hairline border at `rgba(255, 255, 255, 0.10)`. Active panel states tint the border toward the primary accent (`rgba(124, 110, 245, 0.5)`).
+- **Signal Glow:** Glow is exclusively functional, reserved for live running signals (e.g., a 6px status dot using `box-shadow: 0 0 9px #2DD4BF`). Never apply glow to large card silhouettes or backgrounds.
+
+## Shapes
+
+The geometric framework balances technical rigor with handheld tactile comfort:
+- **Panels & Cards:** Fixed at `12px` to `14px` border radius, creating compact, self-contained instrument casings.
+- **Interactive Buttons:** Uniformly styled with an `11px` radius, providing clear physical affordance distinct from both square tiles and pill badges.
+- **Status Pills & Telemetry Badges:** Fully circular terminal radii (`999px`) to frame compact operational state markers.
+- **Hardware Consistency:** Radii are strictly locked across all instances. Avoid completely sharp `0px` corners to preserve legibility under mobile touch targets.
+
+## Components
+
+### Buttons
+- **Primary:** 38px fixed height, background `#7C6EF5`, text `#03020A` (bold 13px), corner radius 11px. No drop shadow. Active state shifts background to `#978BFA`.
+- **Secondary / Ghost Instrument Button:** 38px fixed height, background `rgba(255, 255, 255, 0.03)`, 1px hairline border `rgba(255, 255, 255, 0.10)`, text `#FFFFFF`. Focused state transitions border to `#7C6EF5`.
+
+### Status Pills
+- Compact badges with 999px corner radius, padding `2px 8px`, 10px uppercase monospace font (`label-micro` / `label-mono`).
+- **Nominal (`ok`):** Background `rgba(45, 212, 191, 0.12)`, text `#2DD4BF`.
+- **Warning (`warn`):** Background `rgba(239, 159, 39, 0.12)`, text `#EF9F27`.
+- **Critical (`bad`):** Background `rgba(232, 93, 36, 0.12)`, text `#E85D24`.
+
+### Metric Row (KPI Display)
+- Horizontal data pair. Left: parameter label in 11px muted monospace (`#908DA9`). Right: live reading in 19px bold monospace (`#FFFFFF`), baseline aligned.
+- Separated by an optional dotted leader or subtle 1px hairline divider. Metric rows are stacked directly inside shared panels rather than compartmentalized into individual isolated cards.
+
+### Input Fields & Terminal Consoles
+- Background `rgba(255, 255, 255, 0.02)`, 1px hairline border `rgba(255, 255, 255, 0.10)`, corner radius 12px, padding `8px 12px`.
+- Typography: 12px JetBrains Mono with `#FFFFFF` entry text and `#48465B` placeholder text. Active focus transitions the border to `#7C6EF5` with no outer glow rings.
+
+### Selection Controls (Checkboxes & Radios)
+- **Checkbox:** 16x16px square, radius 4px, 1px border `rgba(255, 255, 255, 0.20)`. When checked: background `#7C6EF5`, displaying a 1px white technical check icon.
+- **Radio Button:** 16x16px circle, 1px border `rgba(255, 255, 255, 0.20)`. Selected: filled with a 6px centered `#2DD4BF` dot.
+
+### Telemetry Nodes & Live Indicators
+- **Live Dot:** 6px solid circle using `#2DD4BF` or `#1D9E75`, accompanied by a 9px blur glow (`box-shadow: 0 0 9px #2DD4BF`). Flanked by a 1-word Turkish state indicator (`AKTİF`, `BEKLEMEDE`).
