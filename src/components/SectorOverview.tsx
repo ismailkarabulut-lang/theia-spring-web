@@ -30,6 +30,8 @@ interface SectorOverviewProps {
   yuk: { bir: number; bes: number; onbes: number } | null;
   dbOzet: { mesaj: number; oturum: number } | null;
   persona: PersonaSnapshot | null;
+  hostCpu: number;
+  hostRam: number;
   onExecuteProtocol: (actionName: string, detail: string) => void;
   onSelectNode: (nodeId: string) => void;
   onNavigateToSector: (sector: 'harita' | 'security' | 'terminal' | 'calibration') => void;
@@ -46,6 +48,8 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
   yuk,
   dbOzet,
   persona,
+  hostCpu,
+  hostRam,
   onExecuteProtocol,
   onSelectNode,
   onNavigateToSector,
@@ -117,8 +121,8 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
                 accentColor="#7C6EF5"
               />
               <MetricRow
-                label="ORTALAMA İŞLEMCİ YÜKÜ"
-                value={`%${formatTurkishNumber(aggregate.avgCpuPercent, undefined, 1)}`}
+                label="HOST İŞLEMCİ YÜKÜ"
+                value={`%${formatTurkishNumber(hostCpu, undefined, 1)}`}
                 accentColor="#2DD4BF"
               />
               <MetricRow
@@ -254,10 +258,6 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
                     <StatusPill status={node.status} />
                   </div>
                   <div className="flex items-center justify-between text-[10px] font-mono text-[#908DA9]">
-                    <span>İŞLEM</span>
-                    <span className="text-white font-medium">%{node.cpuUsage}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#908DA9]">
                     <span>GECİKME</span>
                     <span className="text-white font-medium">{formatTurkishNumber(node.latencyMs, 'ms')}</span>
                   </div>
@@ -267,8 +267,8 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
 
             <div className="space-y-1">
               <MetricRow
-                label="KÜME BELLEK KULLANIMI"
-                value={`%${formatTurkishNumber(aggregate.avgMemPercent, undefined, 1)}`}
+                label="HOST BELLEK KULLANIMI"
+                value={`%${formatTurkishNumber(hostRam, undefined, 1)}`}
                 accentColor="#E8B86D"
               />
               <MetricRow

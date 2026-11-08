@@ -49,6 +49,9 @@ export default function App() {
   const [yuk, setYuk] = useState<{ bir: number; bes: number; onbes: number } | null>(null);
   const [dbOzet, setDbOzet] = useState<{ mesaj: number; oturum: number } | null>(null);
   const [persona, setPersona] = useState<PersonaSnapshot | null>(null);
+  // Nabız düğüm başına yük vermiyor (yalnız durum + gecikme); host yükü ayrı tutulur
+  const [hostCpu, setHostCpu] = useState<number>(0);
+  const [hostRam, setHostRam] = useState<number>(0);
 
   // Security Events
   const [securityEvents, setSecurityEvents] = useState<SecurityEvent[]>([
@@ -154,6 +157,8 @@ export default function App() {
         if (p.db) {
           setDbOzet({ mesaj: Number(p.db.mesaj ?? 0), oturum: Number(p.db.oturum ?? 0) });
         }
+        setHostCpu(Number(p.pc?.cpu ?? 0));
+        setHostRam(Number(p.pc?.ram?.pct ?? 0));
 
         const girdi: Record<string, any> = (p.nodes && typeof p.nodes === 'object') ? p.nodes : {};
         const gercek: NodeData[] = Object.entries(girdi).map(([id, v]: [string, any]) => ({
@@ -161,8 +166,8 @@ export default function App() {
           name: id.toUpperCase(),
           role: 'canlı · nabız',
           status: v?.s === 'ok' ? 'ok' : v?.s === 'warn' ? 'warn' : 'bad',
-          cpuUsage: Number(p.pc?.cpu ?? 0),
-          memUsage: Number(p.pc?.ram?.pct ?? 0),
+          cpuUsage: 0,   // düğüm başına CPU ölçülmüyor (host değeri ayrı: hostCpu)
+          memUsage: 0,   // düğüm başına RAM ölçülmüyor
           latencyMs: Number(v?.ms ?? 0),
           throughputKb: 0,
           uptimeSec: Number(p.uptime_s ?? 0),
@@ -360,6 +365,8 @@ export default function App() {
             yuk={yuk}
             dbOzet={dbOzet}
             persona={persona}
+            hostCpu={hostCpu}
+            hostRam={hostRam}
             onExecuteProtocol={handleExecuteProtocol}
             onSelectNode={(nodeId) => {
               setSelectedNodeId(nodeId);
