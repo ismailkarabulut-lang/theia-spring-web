@@ -473,7 +473,7 @@ function build() {
     const mat = new THREE.MeshBasicMaterial({
       color: L.color,
       transparent: true,
-      opacity: hidden[L.id] ? 0 : 0.17,
+      opacity: hidden[L.id] ? 0 : 0.085,   // %50 daha sönük/şeffaf
       side: THREE.DoubleSide
     });
     const m = new THREE.Mesh(g, mat);
@@ -487,7 +487,7 @@ function build() {
       new THREE.MeshBasicMaterial({
         color: L.color,
         transparent: true,
-        opacity: hidden[L.id] ? 0 : 0.035,
+        opacity: hidden[L.id] ? 0 : 0.018,   // %50 daha sönük/şeffaf
         side: THREE.DoubleSide
       })
     );
@@ -501,14 +501,15 @@ function build() {
   D.nodes.forEach(x => {
     if (hidden[x.layer]) return;
     const deg = D.links.filter(l => l[0] === x.id || l[1] === x.id).length;
-    const s = (0.42 + Math.min(deg, 9) * 0.062) * 1.40;   // %25 buyuk
+    const buyut = x.st === 'plan' ? 1.60 : 1.28;           // gezegenler daha iri
+    const s = (0.42 + Math.min(deg, 9) * 0.062) * 1.40 * buyut;
     const c = col(x.layer);
     const rgb = hexToRgb(c);
 
     // Core geometry
     const geo = x.st === 'plan'
-      ? new THREE.OctahedronGeometry(s * 0.95, 0)
-      : new THREE.IcosahedronGeometry(s, 1);
+      ? new THREE.SphereGeometry(s * 0.95, 28, 20)        // top gibi yuvarlak
+      : new THREE.IcosahedronGeometry(s, 2);              // daha düzgün yüzey
 
     const mat = new THREE.MeshPhongMaterial({
       color: c,
@@ -530,11 +531,11 @@ function build() {
 
     // Soft glow halo
     const glow = new THREE.Mesh(
-      new THREE.SphereGeometry(s * 2.1, 20, 16),
+      new THREE.SphereGeometry(s * (x.st === 'plan' ? 1.45 : 1.80), 20, 16),
       new THREE.MeshBasicMaterial({
         color: c,
         transparent: true,
-        opacity: x.st === 'live' ? 0.11 : x.st === 'partial' ? 0.07 : 0.04,
+        opacity: x.st === 'live' ? 0.09 : x.st === 'partial' ? 0.06 : 0.035,
         depthWrite: false
       })
     );
@@ -558,6 +559,28 @@ function build() {
     LB.appendChild(d);
     lblEls[x.id] = d;
   });
+
+  // ═══ EN BÜYÜK 8 IŞIMA/HALKA KALDIR (gruplama görüntüsü yapıyorlardı) ═══
+  const BUYUK_KALDIR = 8;
+  const adaylar = [];
+  halkalar.forEach((h) => {
+    h.m.geometry.computeBoundingSphere();
+    adaylar.push({ m: h.m, tur: h.tur, boyut: +h.m.geometry.boundingSphere.radius.toFixed(2) });
+  });
+  glowMeshes.forEach((g) => {
+    g.geometry.computeBoundingSphere();
+    adaylar.push({ m: g, tur: 'isima', boyut: +g.geometry.boundingSphere.radius.toFixed(2) });
+  });
+  adaylar.sort((a, b) => b.boyut - a.boyut);
+  const silinen = adaylar.slice(0, BUYUK_KALDIR);
+  silinen.forEach((a) => {
+    G.remove(a.m);
+    a.m.geometry.dispose();
+    a.m.material.dispose();
+  });
+  halkalar = halkalar.filter((h) => !silinen.some((s) => s.m === h.m));
+  glowMeshes = glowMeshes.filter((g) => !silinen.some((s) => s.m === g));
+  window.__kaldirilan = silinen.map((a) => ({ tur: a.tur, yaricap: a.boyut }));
 
   // Links + flow particles
   D.links.forEach((l) => {
