@@ -266,6 +266,7 @@ button.on {
       <button id="bJson">JSON</button>
       <button id="bRot" class="on">Dönüş</button>
       <button id="bFlow" class="on">Akış</button>
+      <button id="bSifir">Konumları sıfırla</button>
     </div>
   </div>
 </div>
@@ -409,6 +410,7 @@ addEventListener('resize', size);
 size();
 
 let meshes = [], pos = {}, lblEls = {}, edges = [], parts = [], glowMeshes = [], halkalar = [];
+const KONUM = {};   // sunucudan gelen kalıcı konumlar: id -> [x,y,z]
 
 const col = id => (D.layers.find(l => l.id === id) || { color: '#fff' }).color;
 
@@ -438,15 +440,18 @@ function layout() {
   D.layers.forEach((L, i) => {
     const ns = D.nodes.filter(x => x.layer === L.id);
     const adim = adimOf(ns);
-    ns.forEach((x, k) => {
+    ns.forEach((x, k2) => {
       const sx = sapma(x.id) - 0.5;          // yatay girinti/cikinti
       const sy = sapma(x.id + 'y') - 0.5;    // dikey kayma
       const sz = sapma(x.id + 'z') - 0.5;    // derinlik
-      pos[x.id] = new THREE.Vector3(
-        sutunX(i) + sx * 3.4,
-        ((ns.length - 1) / 2 - k) * adim + sy * adim * 0.75,
-        sz * 5.2
-      );
+      const k = KONUM[x.id];
+      pos[x.id] = k
+        ? new THREE.Vector3(k[0], k[1], k[2])
+        : new THREE.Vector3(
+            sutunX(i) + sx * 3.4,
+            ((ns.length - 1) / 2 - k2) * adim + sy * adim * 0.75,
+            sz * 5.2
+          );
     });
   });
 }
@@ -544,6 +549,11 @@ function build() {
     d.style.color = c;
     d.innerHTML = x.label.replace(/</g, '&lt;') + '<small>' + (x.mod || '').replace(/</g, '&lt;') + '</small>';
     d.onclick = () => pick(x.id);
+    d.addEventListener('pointerdown', ev => {          // etiketten de taşınır
+      if (ev.button !== 0) return;
+      ev.stopPropagation();
+      tasimaBasla(x.id, ev);
+    });
     d.ondblclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); ac(x.id); };
     LB.appendChild(d);
     lblEls[x.id] = d;
@@ -651,17 +661,79 @@ function legend() {
 /* ═══ KAMERA / GİRDİ ═══ */
 let pts = new Map(), pd = 0, moved = 0;
 
+/* ═══ GEZEGEN TAŞIMA (sürükle-bırak, konum kalıcı) ═══ */
+let surukle = null;
+const RAY = new THREE.Raycaster();
+
+function isin(e) {
+  RAY.setFromCamera(new THREE.Vector2(
+    e.clientX / innerWidth * 2 - 1,
+    -(e.clientY / innerHeight) * 2 + 1
+  ), Cam);
+  return RAY;
+}
+
+function tasimaBasla(id, e) {
+  if (!pos[id]) return;
+  const sag = new THREE.Vector3().setFromMatrixColumn(Cam.matrixWorld, 0).normalize();
+  const yukari = new THREE.Vector3().setFromMatrixColumn(Cam.matrixWorld, 1).normalize();
+  const mesafe = Cam.position.distanceTo(pos[id]);
+  const olcek = (2 * Math.tan((Cam.fov * Math.PI / 180) / 2) * mesafe) / innerHeight;
+  surukle = { id, sag, yukari, olcek, sonX: e.clientX, sonY: e.clientY, mesafe: 0 };
+  document.body.style.cursor = 'grabbing';
+}
+
+function konumKaydet(id) {
+  const p = pos[id];
+  if (!p) return;
+  fetch('/api/harita/konumlar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, konum: [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)] })
+  }).then(r => { if (r.ok) window.__sonKayit = Date.now(); }).catch(() => {});
+}
+
+/* taşıma: pencere düzeyinde — tuvalden ya da etiketten başlar */
+window.addEventListener('pointermove', e => {
+  if (!surukle) return;
+  const dx = e.clientX - surukle.sonX;
+  const dy = e.clientY - surukle.sonY;
+  surukle.sonX = e.clientX;
+  surukle.sonY = e.clientY;
+  surukle.mesafe += Math.abs(dx) + Math.abs(dy);
+  const yeni = pos[surukle.id].clone()
+    .addScaledVector(surukle.sag, dx * surukle.olcek)
+    .addScaledVector(surukle.yukari, -dy * surukle.olcek);
+  pos[surukle.id] = yeni;
+  meshes.forEach(m => { if (m.userData.id === surukle.id) m.position.copy(yeni); });
+  glowMeshes.forEach(g => { if (g.userData.id === surukle.id) g.position.copy(yeni); });
+  moved += 20;
+});
+
+window.addEventListener('pointerup', () => {
+  if (!surukle) return;
+  if (surukle.mesafe < 5) { surukle = null; document.body.style.cursor = ''; return; }  // tıklama: seçim bozulmasın
+  const id = surukle.id;
+  const p = pos[id];
+  if (p) KONUM[id] = [p.x, p.y, p.z];      // yeniden kurulumda yerinde kalsın
+  surukle = null;
+  document.body.style.cursor = '';
+  konumKaydet(id);
+  build();
+});
+
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
   pts.set(e.pointerId, [e.clientX, e.clientY]);
   moved = 0;
-  if (pts.size === 2) {
-    const a = [...pts.values()];
-    pd = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
+  if (e.button === 0 && pts.size === 1) {
+    const hh = isin(e).intersectObjects(meshes);
+    if (hh.length) tasimaBasla(hh[0].object.userData.id, e);
   }
 });
 
 cv.addEventListener('pointermove', e => {
+  if (surukle) return;                      // taşırken kamera dönmez
   if (!pts.has(e.pointerId)) return;
   const o = pts.get(e.pointerId);
   if (pts.size === 1) {
@@ -682,21 +754,12 @@ cv.addEventListener('pointermove', e => {
 cv.addEventListener('pointerup', e => {
   const wasOne = pts.size === 1;
   pts.delete(e.pointerId);
+  if (surukle) return;                      // taşıma pencere düzeyinde bitiyor
   if (wasOne && moved < 7) {
-    const r = new THREE.Raycaster();
-    const m = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-    r.setFromCamera(m, Cam);
-    const h = r.intersectObjects(meshes);
+    const h = isin(e).intersectObjects(meshes);
     if (h.length) pick(h[0].object.userData.id);
     else { sel = null; panel(); paint(); }
   }
-});
-cv.addEventListener('dblclick', e => {
-  const r = new THREE.Raycaster();
-  const m = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  r.setFromCamera(m, Cam);
-  const h = r.intersectObjects(meshes);
-  if (h.length) ac(h[0].object.userData.id);
 });
 cv.addEventListener('pointercancel', e => pts.delete(e.pointerId));
 cv.addEventListener('wheel', e => {
@@ -890,6 +953,16 @@ bRot.onclick = () => { rot = !rot; bRot.classList.toggle('on', rot); };
 bFlow.onclick = () => { flow = !flow; bFlow.classList.toggle('on', flow); };
 
 const JS = document.getElementById('js');
+bSifir.onclick = async () => {
+  if (!confirm('Taşınmış tüm gezegenler kendi yerine dönsün mü?')) return;
+  try {
+    await fetch('/api/harita/konumlar/sifirla', { method: 'POST' });
+    Object.keys(KONUM).forEach(k => delete KONUM[k]);
+    build();
+    window.__tasima = { kayitli: 0 };
+  } catch (e) { alert('Sıfırlanamadı: ' + e); }
+};
+
 bJson.onclick = () => { jt.value = JSON.stringify(D, null, 1); JS.style.display = 'flex'; };
 
 /* ⚙️ tek buton: menü aç/kapa */
@@ -1072,10 +1145,32 @@ async function canliTazele() {
   canliIsaret();
 }
 
+/* test/otomasyon kancası: düğümlerin ekran koordinatları */
+window.__dugum = () => meshes.map(m => {
+  const v = m.position.clone().project(Cam);
+  return {
+    id: m.userData.id,
+    x: Math.round((v.x + 1) / 2 * innerWidth),
+    y: Math.round((1 - v.y) / 2 * innerHeight),
+    derinlik: +v.z.toFixed(3)
+  };
+});
+
 build();
 frame();
 canliTazele();
 setInterval(canliTazele, 20000);
+
+/* taşınmış gezegenler: sunucudaki kalıcı konumlar (tarayıcıdan bağımsız) */
+fetch('/api/harita/konumlar')
+  .then(r => r.json())
+  .then(d => {
+    const k = (d && d.konumlar) || {};
+    const adet = Object.keys(k).length;
+    window.__tasima = { kayitli: adet };
+    if (adet) { Object.assign(KONUM, k); build(); }
+  })
+  .catch(() => { window.__tasima = { kayitli: 0, hata: true }; });
 
 </script>
 </body>

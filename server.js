@@ -270,6 +270,47 @@ app.use((req, res, next) => {
   next();
 });
 
+/* ---- harita: taşınmış gezegen konumları (kalıcı, dosyada) ---- */
+const KONUM_DOSYA = path.join(process.cwd(), 'data', 'harita-konumlar.json');
+
+function konumlariOku() {
+  try { return JSON.parse(fs.readFileSync(KONUM_DOSYA, 'utf8')); } catch { return {}; }
+}
+
+app.get('/api/harita/konumlar', (_req, res) => {
+  const k = konumlariOku();
+  res.json({ konumlar: k, adet: Object.keys(k).length });
+});
+
+app.post('/api/harita/konumlar', (req, res) => {
+  const id = String(req.body?.id || '').trim();
+  const k = req.body?.konum;
+  if (!id) return res.status(400).json({ hata: 'id boş' });
+  if (!Array.isArray(k) || k.length !== 3 || !k.every((v) => Number.isFinite(v))) {
+    return res.status(400).json({ hata: 'konum [x,y,z] sayı dizisi olmalı' });
+  }
+  const sinir = 300;
+  const temiz = k.map((v) => Math.max(-sinir, Math.min(sinir, Number(v))));
+  const hepsi = konumlariOku();
+  hepsi[id] = temiz;
+  try {
+    fs.mkdirSync(path.dirname(KONUM_DOSYA), { recursive: true });
+    fs.writeFileSync(KONUM_DOSYA, JSON.stringify(hepsi, null, 1));
+  } catch (e) {
+    return res.status(500).json({ hata: `yazılamadı: ${e.message}` });
+  }
+  res.json({ tamam: true, id, konum: temiz, adet: Object.keys(hepsi).length });
+});
+
+app.post('/api/harita/konumlar/sifirla', (_req, res) => {
+  try {
+    if (fs.existsSync(KONUM_DOSYA)) fs.unlinkSync(KONUM_DOSYA);
+    res.json({ tamam: true, adet: 0 });
+  } catch (e) {
+    res.status(500).json({ hata: e.message });
+  }
+});
+
 /* ---- yerel model köprüsü: ollama :11434 (yardımcı işçi, bulut değil) ---- */
 const OLLAMA = 'http://127.0.0.1:11434';
 const YEREL_MODEL = process.env.THEIA_YEREL_MODEL || 'qwen2.5:3b-instruct';
