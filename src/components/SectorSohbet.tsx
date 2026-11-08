@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Bot, User, Loader2, AlertTriangle, Plus, Archive, MessageSquare, RefreshCw } from 'lucide-react';
+import { Send, Bot, User, Loader2, AlertTriangle, Plus, Archive, MessageSquare, RefreshCw, Volume2, Square } from 'lucide-react';
 import { UCLAR } from '../config';
 
 /**
@@ -25,7 +25,40 @@ export const SectorSohbet: React.FC = () => {
   const [girdi, setGirdi] = useState('');
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  const [konusan, setKonusan] = useState<number | null>(null);
+  const [sesHata, setSesHata] = useState<string | null>(null);
   const sonRef = useRef<HTMLDivElement>(null);
+  const sesRef = useRef<HTMLAudioElement | null>(null);
+
+  /**
+   * DİNLE — köprü: :8791/api/tts → ~/.hermes/scripts/ses-yonlendir.py
+   * Kural sunucuda: 200-1000 karakter senin sesin (ElevenLabs), dışı Emel (ücretsiz).
+   */
+  const dinlet = async (i: number, metin: string) => {
+    if (konusan === i) { sesRef.current?.pause(); setKonusan(null); return; }
+    sesRef.current?.pause();
+    setSesHata(null);
+    setKonusan(i);
+    try {
+      const r = await fetch(`${UCLAR.web}/api/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: metin }),
+      });
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({} as any));
+        throw new Error(d?.hata || `HTTP ${r.status}`);
+      }
+      const url = URL.createObjectURL(await r.blob());
+      const a = new Audio(url);
+      sesRef.current = a;
+      a.onended = () => { setKonusan(null); URL.revokeObjectURL(url); };
+      await a.play();
+    } catch (e: any) {
+      setSesHata(`Ses üretilemedi: ${e?.message || e}`);
+      setKonusan(null);
+    }
+  };
 
   const arsivYukle = async () => {
     setArsivHata(null);
@@ -154,10 +187,25 @@ export const SectorSohbet: React.FC = () => {
                 {!!m.arac?.length && (
                   <div className="text-[9.5px] text-white/30 mt-1 font-mono">🔧 {m.arac.join(' · ')}</div>
                 )}
+                {m.rol === 'assistant' && m.metin.trim().length > 0 && (
+                  <button
+                    onClick={() => dinlet(i, m.metin)}
+                    title="Sesli dinle (200-1000 karakter: senin sesin)"
+                    className="mt-1.5 flex items-center gap-1 text-[9.5px] tracking-wider text-white/35 hover:text-[#2DD4BF]"
+                  >
+                    {konusan === i ? <Square className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                    {konusan === i ? 'DURDUR' : 'DİNLE'}
+                  </button>
+                )}
               </div>
               {m.rol === 'user' && <User className="w-4 h-4 mt-1 shrink-0 text-white/40" />}
             </div>
           ))}
+          {sesHata && (
+            <div className="flex items-start gap-2 text-[11.5px] text-[#EF9F27]">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> {sesHata}
+            </div>
+          )}
           {hata && (
             <div className="flex items-start gap-2 text-[12px] text-[#EF9F27]">
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> {hata}

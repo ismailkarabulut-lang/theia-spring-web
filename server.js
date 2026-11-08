@@ -347,6 +347,34 @@ app.get('/api/olaylar', async (_req, res) => {
   });
 });
 
+// ---- /api/tts — melez ses hattı (ses-yonlendir.py) ----
+// Kural tek yerde: 200-1000 karakter -> ElevenLabs (Kaptan'ın sesi), dışı -> Emel.
+// Aylık tavan ve hata düşüşü de script'in içinde; burada yalnız köprü var.
+const SES_SCRIPT = path.join(process.env.HOME || '/home/ismail', '.hermes', 'scripts', 'ses-yonlendir.py');
+const SES_TMP = path.join(process.env.HOME || '/home/ismail', '.hermes', 'cache', 'scratch');
+
+app.post('/api/tts', async (req, res) => {
+  const metin = String((req.body && req.body.text) || '').slice(0, 2000).trim();
+  if (!metin) return res.status(400).json({ hata: 'metin yok' });
+  fs.mkdirSync(SES_TMP, { recursive: true });
+  const damga = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const giris = path.join(SES_TMP, `tts-${damga}.txt`);
+  const cikti = path.join(SES_TMP, `tts-${damga}.mp3`);
+  try {
+    fs.writeFileSync(giris, metin, 'utf8');
+    const { stdout } = await execFileP('python3', [SES_SCRIPT, giris, cikti], { timeout: 200000 });
+    const ses = fs.readFileSync(cikti);
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Length', String(ses.length));
+    res.setHeader('X-Ses-Yol', String(stdout || '').trim().slice(0, 60));
+    res.end(ses);
+  } catch (e) {
+    res.status(500).json({ hata: String((e && e.message) || e).slice(0, 200) });
+  } finally {
+    for (const f of [giris, cikti]) { try { fs.unlinkSync(f); } catch { /* yok say */ } }
+  }
+});
+
 app.use(express.static(path.join(process.cwd(), 'dist')));
 
 app.listen(PORT, '127.0.0.1', () => {
