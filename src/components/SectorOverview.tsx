@@ -4,7 +4,20 @@ import { StatusPill } from './StatusPill';
 import { CockpitButton } from './CockpitButton';
 import { LiveTelemetryChart } from './LiveTelemetryChart';
 import { NodeData, AggregateMetrics, formatTurkishNumber } from '../utils/telemetry';
-import { Cpu, Activity, RefreshCw, Zap, Shield, HardDrive, AlertTriangle } from 'lucide-react';
+import { Cpu, Activity, RefreshCw, Zap, Shield, HardDrive, AlertTriangle, UserRound } from 'lucide-react';
+
+export interface PersonaSnapshot {
+  ozet?: string;
+  temalar?: string[];
+  acik_donguler?: string[];
+  takildigim?: string;
+  sonraki_adim?: string;
+  yazildi?: string;
+  yasGun?: number;
+  dosya?: string;
+  hata?: string;
+  _fetched_at?: string;
+}
 
 interface SectorOverviewProps {
   nodes: NodeData[];
@@ -16,6 +29,7 @@ interface SectorOverviewProps {
   mhzDizi: number[];
   yuk: { bir: number; bes: number; onbes: number } | null;
   dbOzet: { mesaj: number; oturum: number } | null;
+  persona: PersonaSnapshot | null;
   onExecuteProtocol: (actionName: string, detail: string) => void;
   onSelectNode: (nodeId: string) => void;
   onNavigateToSector: (sector: 'harita' | 'security' | 'terminal' | 'calibration') => void;
@@ -31,6 +45,7 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
   mhzDizi,
   yuk,
   dbOzet,
+  persona,
   onExecuteProtocol,
   onSelectNode,
   onNavigateToSector,
@@ -339,6 +354,94 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
               UÇBİRİMİ AÇ &gt;_
             </button>
           </div>
+        </div>
+
+        {/* Panel: PERSONA SNAPSHOT (Col span 12) */}
+        <div className="lg:col-span-12 bg-white/[0.03] border border-white/10 rounded-[13px] p-3.5 sm:p-4 hover:border-white/20 transition-colors">
+          <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <UserRound className="w-4 h-4 text-[#2DD4BF]" />
+              <span className="font-mono text-[10px] font-extrabold tracking-[2.5px] text-[#2DD4BF] uppercase">
+                BELLEK // PERSONA SNAPSHOT
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {persona?.yazildi && (
+                <span className="font-mono text-[10px] text-[#908DA9]">
+                  {new Date(persona.yazildi).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+              {typeof persona?.yasGun === 'number' && (
+                <span
+                  className={`font-mono text-[9px] px-2 py-0.5 rounded-[6px] border ${
+                    persona.yasGun > 2
+                      ? 'text-[#E8B86D] border-[#E8B86D]/30 bg-[#E8B86D]/10'
+                      : 'text-[#2DD4BF] border-[#2DD4BF]/30 bg-[#2DD4BF]/10'
+                  }`}
+                  title="snapshot dosyasının yaşı"
+                >
+                  {persona.yasGun === 0 ? 'BUGÜN' : `${persona.yasGun} GÜN ÖNCE`}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {persona?.hata ? (
+            <p className="font-mono text-[11px] text-[#F87171]">okunamadı: {persona.hata}</p>
+          ) : !persona ? (
+            <p className="font-mono text-[11px] text-[#48465B]">snapshot yükleniyor…</p>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2">
+                <p className="text-[12px] sm:text-[13px] leading-relaxed text-[#C9C6DA] line-clamp-4">
+                  {persona.ozet || 'özet yok'}
+                </p>
+                {!!persona.temalar?.length && (
+                  <div className="flex flex-wrap gap-1.5 mt-2.5">
+                    {persona.temalar.map((t) => (
+                      <span
+                        key={t}
+                        className="font-mono text-[9px] text-[#908DA9] bg-white/[0.04] border border-white/10 rounded-[6px] px-2 py-0.5"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="lg:border-l lg:border-white/10 lg:pl-4">
+                <span className="font-mono text-[9px] font-extrabold tracking-[2px] text-[#7C6EF5] uppercase block mb-1.5">
+                  AÇIK DÖNGÜLER
+                </span>
+                {persona.acik_donguler?.length ? (
+                  <ul className="space-y-1">
+                    {persona.acik_donguler.slice(0, 3).map((d) => (
+                      <li key={d} className="text-[11px] text-[#C9C6DA] leading-snug flex gap-1.5">
+                        <span className="text-[#7C6EF5]">·</span>
+                        <span className="line-clamp-2">{d}</span>
+                      </li>
+                    ))}
+                    {persona.acik_donguler.length > 3 && (
+                      <li className="font-mono text-[9px] text-[#48465B]">+{persona.acik_donguler.length - 3} madde daha</li>
+                    )}
+                  </ul>
+                ) : (
+                  <p className="font-mono text-[10px] text-[#48465B]">kayıt yok</p>
+                )}
+                {persona.sonraki_adim && (
+                  <p className="text-[10px] text-[#908DA9] mt-2 leading-snug">
+                    <span className="font-mono text-[9px] text-[#2DD4BF] uppercase">sıradaki: </span>
+                    {persona.sonraki_adim}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          {persona?.dosya && (
+            <p className="font-mono text-[9px] text-[#48465B] mt-2.5 truncate" title={persona.dosya}>
+              kaynak: {persona.dosya}
+            </p>
+          )}
         </div>
       </div>
     </div>

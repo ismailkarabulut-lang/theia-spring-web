@@ -163,6 +163,24 @@ function sistemOlcumu() {
   return out;
 }
 
+/* ---- persona snapshot: ~/bilissel-takip/persona_latest.json (bt üretir) ---- */
+const PERSONA_DOSYA = path.join(process.env.HOME || '/home/ismail', 'bilissel-takip', 'persona_latest.json');
+
+app.get('/api/persona', (_req, res) => {
+  try {
+    const st = fs.statSync(PERSONA_DOSYA);
+    const d = JSON.parse(fs.readFileSync(PERSONA_DOSYA, 'utf8'));
+    res.json({
+      ...d,
+      dosya: PERSONA_DOSYA,
+      yazildi: st.mtime.toISOString(),
+      yasGun: Math.floor((Date.now() - st.mtimeMs) / 86400000),
+    });
+  } catch (e) {
+    res.status(503).json({ hata: `persona snapshot okunamadı: ${e?.message || e}`, dosya: PERSONA_DOSYA });
+  }
+});
+
 app.get('/api/sistem', (_req, res) => {
   res.json({ generatedAt: new Date().toISOString(), kaynak: '/proc/cpuinfo · /proc/loadavg · /sys/class/thermal', ...sistemOlcumu() });
 });

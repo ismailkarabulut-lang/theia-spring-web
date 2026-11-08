@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CockpitHeader, SectorTab } from './components/CockpitHeader';
-import { SectorOverview } from './components/SectorOverview';
+import { SectorOverview, PersonaSnapshot } from './components/SectorOverview';
 import { SectorSecurity } from './components/SectorSecurity';
 import { SectorOlay } from './components/SectorOlay';
 import { UCLAR } from './config';
@@ -48,6 +48,7 @@ export default function App() {
   const [mhzDizi, setMhzDizi] = useState<number[]>([]);
   const [yuk, setYuk] = useState<{ bir: number; bes: number; onbes: number } | null>(null);
   const [dbOzet, setDbOzet] = useState<{ mesaj: number; oturum: number } | null>(null);
+  const [persona, setPersona] = useState<PersonaSnapshot | null>(null);
 
   // Security Events
   const [securityEvents, setSecurityEvents] = useState<SecurityEvent[]>([
@@ -106,6 +107,23 @@ export default function App() {
         setActiveSector(sectorParam);
       }
     }
+  }, []);
+
+  // Persona snapshot: ~/bilissel-takip/persona_latest.json (günde bir değişir)
+  useEffect(() => {
+    let iptal = false;
+    const cek = async () => {
+      try {
+        const r = await fetch(`${UCLAR.web}/api/persona`, { cache: 'no-store' });
+        const d = await r.json();
+        if (!iptal) setPersona(d);
+      } catch (e: any) {
+        if (!iptal) setPersona({ hata: e?.message || 'istek başarısız' });
+      }
+    };
+    cek();
+    const t = setInterval(cek, 300000);
+    return () => { iptal = true; clearInterval(t); };
   }, []);
 
   // Gerçek telemetri: nabız (:8777/pulse) + sistem (:8791/api/sistem)
@@ -341,6 +359,7 @@ export default function App() {
             mhzDizi={mhzDizi}
             yuk={yuk}
             dbOzet={dbOzet}
+            persona={persona}
             onExecuteProtocol={handleExecuteProtocol}
             onSelectNode={(nodeId) => {
               setSelectedNodeId(nodeId);
