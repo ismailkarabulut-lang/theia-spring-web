@@ -408,6 +408,14 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
                     ))}
                   </div>
                 )}
+                {persona.takildigim && (
+                  <div className="mt-3 rounded-[10px] border border-[#E8B86D]/25 bg-[#E8B86D]/[0.06] px-3 py-2">
+                    <span className="font-mono text-[9px] font-extrabold tracking-[2px] text-[#E8B86D] uppercase block mb-1">
+                      SÜRTÜNME NOKTASI &amp; ZORLUK
+                    </span>
+                    <p className="text-[11.5px] leading-relaxed text-[#E3D9C6]">{persona.takildigim}</p>
+                  </div>
+                )}
               </div>
               <div className="lg:border-l lg:border-white/10 lg:pl-4">
                 <span className="font-mono text-[9px] font-extrabold tracking-[2px] text-[#7C6EF5] uppercase block mb-1.5">
