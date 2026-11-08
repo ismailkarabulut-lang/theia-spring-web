@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CockpitHeader, SectorTab } from './components/CockpitHeader';
 import { SectorOverview } from './components/SectorOverview';
-import { SectorNodes } from './components/SectorNodes';
 import { SectorSecurity } from './components/SectorSecurity';
-import { SectorTerminal } from './components/SectorTerminal';
+import { SectorOlay } from './components/SectorOlay';
+import { UCLAR } from './config';
+import { SectorSohbet } from './components/SectorSohbet';
 import { SectorCalibration } from './components/SectorCalibration';
 import {
   NodeData,
@@ -17,7 +18,7 @@ import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
 
 export default function App() {
   // Navigation sector
-  const [activeSector, setActiveSector] = useState<SectorTab>('telemetry');
+  const [activeSector, setActiveSector] = useState<SectorTab>('harita');
 
   // Real-time live pulse toggle
   const [isLive, setIsLive] = useState<boolean>(true);
@@ -31,108 +32,22 @@ export default function App() {
   const [recordTelemetry, setRecordTelemetry] = useState<boolean>(true);
 
   // System latency & core frequency
-  const [latencyMs, setLatencyMs] = useState<number>(11.8);
-  const [cpuFreqMhz, setCpuFreqMhz] = useState<number>(4820.4);
-  const [cpuTempC, setCpuTempC] = useState<number>(42.1);
+  const [latencyMs, setLatencyMs] = useState<number>(0);
+  const [cpuFreqMhz, setCpuFreqMhz] = useState<number>(0);
+  const [cpuTempC, setCpuTempC] = useState<number>(0);
 
   // Toast feedback
   const [toast, setToast] = useState<{ id: string; title: string; message: string; type: 'ok' | 'warn' } | null>(null);
 
   // Nodes initial state
-  const [nodes, setNodes] = useState<NodeData[]>([
-    {
-      id: 'NODE-ALPHA',
-      name: 'Alpha Primary',
-      role: 'Aviyonik Çekirdek',
-      status: 'ok',
-      cpuUsage: 48,
-      memUsage: 54,
-      latencyMs: 8.4,
-      throughputKb: 1420.5,
-      uptimeSec: 86400,
-      lastSync: '23:30:12',
-      errorCount: 0,
-      ip: '10.0.1.11',
-      port: 8080,
-    },
-    {
-      id: 'NODE-BETA',
-      name: 'Beta Compute',
-      role: 'Algoritma Dağıtıcı',
-      status: 'ok',
-      cpuUsage: 64,
-      memUsage: 68,
-      latencyMs: 12.2,
-      throughputKb: 2180.0,
-      uptimeSec: 72000,
-      lastSync: '23:30:14',
-      errorCount: 1,
-      ip: '10.0.1.12',
-      port: 8081,
-    },
-    {
-      id: 'NODE-GAMMA',
-      name: 'Gamma Gateway',
-      role: 'Ağ Geçidi ve I/O',
-      status: 'warn',
-      cpuUsage: 79,
-      memUsage: 82,
-      latencyMs: 18.6,
-      throughputKb: 4192.5,
-      uptimeSec: 43200,
-      lastSync: '23:30:10',
-      errorCount: 3,
-      ip: '10.0.1.13',
-      port: 8082,
-    },
-    {
-      id: 'NODE-DELTA',
-      name: 'Delta Ingestion',
-      role: 'Sensör Telemetrisi',
-      status: 'ok',
-      cpuUsage: 52,
-      memUsage: 60,
-      latencyMs: 9.8,
-      throughputKb: 1850.2,
-      uptimeSec: 94000,
-      lastSync: '23:30:15',
-      errorCount: 0,
-      ip: '10.0.1.14',
-      port: 8083,
-    },
-    {
-      id: 'NODE-EPSILON',
-      name: 'Epsilon Micro',
-      role: 'Yedek Kontrolcü',
-      status: 'ok',
-      cpuUsage: 32,
-      memUsage: 41,
-      latencyMs: 7.2,
-      throughputKb: 620.0,
-      uptimeSec: 120000,
-      lastSync: '23:30:15',
-      errorCount: 0,
-      ip: '10.0.1.15',
-      port: 8084,
-    },
-    {
-      id: 'ARCHIVE-01',
-      name: 'Archival Vault',
-      role: 'Kalıcı Veri Deposu',
-      status: 'ok',
-      cpuUsage: 28,
-      memUsage: 74,
-      latencyMs: 14.5,
-      throughputKb: 940.8,
-      uptimeSec: 250000,
-      lastSync: '23:30:08',
-      errorCount: 0,
-      ip: '10.0.2.20',
-      port: 9000,
-    },
-  ]);
+  const [nodes, setNodes] = useState<NodeData[]>([]);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string>('NODE-ALPHA');
+  const [olayHata, setOlayHata] = useState<number>(0);
+  const [cekirdek, setCekirdek] = useState<number>(0);
+  const [mhzDizi, setMhzDizi] = useState<number[]>([]);
+  const [yuk, setYuk] = useState<{ bir: number; bes: number; onbes: number } | null>(null);
+  const [dbOzet, setDbOzet] = useState<{ mesaj: number; oturum: number } | null>(null);
 
   // Security Events
   const [securityEvents, setSecurityEvents] = useState<SecurityEvent[]>([
@@ -187,75 +102,72 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['telemetry', 'nodes', 'security', 'terminal', 'calibration'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
   }, []);
 
-  // Main Live Telemetry Simulation Loop
+  // Gerçek telemetri: nabız (:8777/pulse) + sistem (:8791/api/sistem)
   useEffect(() => {
     if (!isLive) return;
+    let iptal = false;
 
-    const interval = setInterval(() => {
-      // 1. Oscillate live frequency & latency
-      setLatencyMs((prev) => {
-        const delta = (Math.random() - 0.48) * 0.8;
-        return Math.max(5.2, Math.min(35.0, Number((prev + delta).toFixed(2))));
-      });
+    const cek = async () => {
+      const basla = performance.now();
+      try {
+        const [pR, sR] = await Promise.all([
+          fetch(`${UCLAR.nabiz}/pulse`, { cache: 'no-store' }),
+          fetch(`${UCLAR.web}/api/sistem`, { cache: 'no-store' }),
+        ]);
+        if (!pR.ok) throw new Error(`nabız HTTP ${pR.status}`);
+        const p = await pR.json();
+        const s = sR.ok ? await sR.json() : null;
+        if (iptal) return;
 
-      setCpuFreqMhz((prev) => {
-        const delta = (Math.random() - 0.5) * 12;
-        return Math.max(4750, Math.min(4890, Number((prev + delta).toFixed(1))));
-      });
+        setLatencyMs(Math.round(performance.now() - basla));
+        if (s) {
+          if (typeof s.mhz_ort === 'number') setCpuFreqMhz(s.mhz_ort);
+          if (typeof s.sicaklik_c === 'number') setCpuTempC(s.sicaklik_c);
+          if (typeof s.cekirdek === 'number') setCekirdek(s.cekirdek);
+          if (Array.isArray(s.mhz_dizi)) setMhzDizi(s.mhz_dizi);
+          if (s.yuk) setYuk(s.yuk);
+        }
+        if (p.db) {
+          setDbOzet({ mesaj: Number(p.db.mesaj ?? 0), oturum: Number(p.db.oturum ?? 0) });
+        }
 
-      setCpuTempC((prev) => {
-        const delta = (Math.random() - 0.5) * 0.4;
-        return Math.max(38.0, Math.min(62.0, Number((prev + delta).toFixed(1))));
-      });
+        const girdi: Record<string, any> = (p.nodes && typeof p.nodes === 'object') ? p.nodes : {};
+        const gercek: NodeData[] = Object.entries(girdi).map(([id, v]: [string, any]) => ({
+          id,
+          name: id.toUpperCase(),
+          role: 'canlı · nabız',
+          status: v?.s === 'ok' ? 'ok' : v?.s === 'warn' ? 'warn' : 'bad',
+          cpuUsage: Number(p.pc?.cpu ?? 0),
+          memUsage: Number(p.pc?.ram?.pct ?? 0),
+          latencyMs: Number(v?.ms ?? 0),
+          throughputKb: 0,
+          uptimeSec: Number(p.uptime_s ?? 0),
+          lastSync: new Date().toLocaleTimeString('tr-TR'),
+          errorCount: v?.s === 'ok' ? 0 : 1,
+          ip: '127.0.0.1',
+          port: 0,
+        }));
+        if (gercek.length) setNodes(gercek);
 
-      // 2. Micro fluctuations on nodes
-      setNodes((prevNodes) =>
-        prevNodes.map((node) => {
-          // If in bad state due to quarantine, keep it
-          if (node.status === 'bad' && node.errorCount >= 10) return node;
+        setChartData((prev) => [...prev.slice(1), {
+          time: Date.now(),
+          val1: Number(p.pc?.cpu ?? 0),
+          val2: Number(p.pc?.ram?.pct ?? 0),
+        }]);
+      } catch {
+        /* uç kapalıysa son değer korunur; uydurma sayı üretilmez */
+      }
+    };
 
-          const cpuDelta = (Math.random() - 0.49) * 4;
-          const newCpu = Math.max(15, Math.min(96, Math.round(node.cpuUsage + cpuDelta)));
-
-          const memDelta = (Math.random() - 0.5) * 1.5;
-          const newMem = Math.max(20, Math.min(94, Math.round(node.memUsage + memDelta)));
-
-          const latencyDelta = (Math.random() - 0.5) * 1.2;
-          const newLatency = Math.max(4.0, Math.min(45.0, Number((node.latencyMs + latencyDelta).toFixed(1))));
-
-          const throughputDelta = (Math.random() - 0.5) * 80;
-          const newThroughput = Math.max(200, Math.round(node.throughputKb + throughputDelta));
-
-          const calculatedStatus = evaluateNodeHealth(newCpu, newMem, node.errorCount);
-
-          return {
-            ...node,
-            cpuUsage: newCpu,
-            memUsage: newMem,
-            latencyMs: newLatency,
-            throughputKb: newThroughput,
-            status: calculatedStatus,
-          };
-        })
-      );
-
-      // 3. Update Chart waveform
-      setChartData((prev) => {
-        const last = prev[prev.length - 1];
-        const nextVal1 = Math.max(15, Math.min(92, last.val1 + (Math.random() - 0.5) * 14));
-        const nextVal2 = Math.max(10, Math.min(95, last.val2 + (Math.random() - 0.5) * 16));
-        const updated = [...prev.slice(1), { time: Date.now(), val1: nextVal1, val2: nextVal2 }];
-        return updated;
-      });
-    }, sampleIntervalMs);
-
-    return () => clearInterval(interval);
+    cek();
+    const t = setInterval(cek, Math.max(2000, sampleIntervalMs));
+    return () => { iptal = true; clearInterval(t); };
   }, [isLive, sampleIntervalMs]);
 
   // Aggregate metrics
@@ -403,11 +315,21 @@ export default function App() {
           setSoundEnabled(next);
           if (next) sound.playConfirm();
         }}
-        alertCount={securityEvents.filter((e) => e.severity === 'bad').length}
+        alertCount={olayHata}
       />
 
       {/* Main Mission Viewport */}
       <main className="grow max-w-[1440px] w-full mx-auto px-3 sm:px-4 py-4 sm:py-6">
+        {activeSector === 'harita' && (
+          <div className="w-full rounded-xl overflow-hidden border border-white/10 bg-black/60">
+            <iframe
+              src="/harita3d.html"
+              title="Theia 3D Sistem Şeması"
+              className="w-full h-[calc(100vh-190px)] min-h-[520px] block"
+            />
+          </div>
+        )}
+
         {activeSector === 'telemetry' && (
           <SectorOverview
             nodes={nodes}
@@ -415,46 +337,24 @@ export default function App() {
             chartData={chartData}
             cpuFreqMhz={cpuFreqMhz}
             cpuTempC={cpuTempC}
+            cekirdek={cekirdek}
+            mhzDizi={mhzDizi}
+            yuk={yuk}
+            dbOzet={dbOzet}
             onExecuteProtocol={handleExecuteProtocol}
             onSelectNode={(nodeId) => {
               setSelectedNodeId(nodeId);
-              setActiveSector('nodes');
             }}
             onNavigateToSector={(sec) => setActiveSector(sec)}
           />
         )}
 
-        {activeSector === 'nodes' && (
-          <SectorNodes
-            nodes={nodes}
-            selectedNodeId={selectedNodeId}
-            onSelectNode={(id) => {
-              if (soundEnabled) sound.playClick();
-              setSelectedNodeId(id);
-            }}
-            onRebootNode={handleRebootNode}
-            onToggleIsolateNode={handleToggleIsolateNode}
-            onPingNode={handlePingNode}
-          />
-        )}
-
         {activeSector === 'security' && (
-          <SectorSecurity
-            events={securityEvents}
-            onClearEvents={handleClearEvents}
-            onRotateKeys={handleRotateKeys}
-            onTriggerLockdown={handleTriggerLockdown}
-          />
+          <SectorOlay onSayac={setOlayHata} />
         )}
 
         {activeSector === 'terminal' && (
-          <SectorTerminal
-            nodes={nodes}
-            onNodeAction={(action, nodeId) => {
-              if (action === 'reboot') handleRebootNode(nodeId);
-              if (action === 'isolate') handleToggleIsolateNode(nodeId);
-            }}
-          />
+          <SectorSohbet />
         )}
 
         {activeSector === 'calibration' && (
@@ -527,13 +427,13 @@ export default function App() {
       {/* Footer Status Strip */}
       <footer className="border-t border-white/10 bg-[#03020A] py-2 px-4 text-center font-mono text-[10px] text-[#48465B] flex flex-wrap items-center justify-between max-w-[1440px] w-full mx-auto">
         <div className="flex items-center gap-3">
-          <span>KOKPİT ÇEKİRDEK: v2.4.9</span>
-          <span>// PROTOKOL: AV-SPEC-71</span>
-          <span className="text-[#2DD4BF]">OLED VOID BLACK AKTİF</span>
+          <span>KOKPİT: THEIA WEB</span>
+          <span>// SÜRÜM: theia-web · 08.11.2026</span>
+          <span className="text-[#2DD4BF]">TEMA: VOID BLACK</span>
         </div>
         <div className="flex items-center gap-3">
           <span>HATA SAYACI: {aggregate.criticalNodes + aggregate.warningNodes}</span>
-          <span className="text-[#908DA9]">TOPLAM ÇEKİRDEK: 16 BLADE</span>
+          <span className="text-[#908DA9]">ÇEKİRDEK: {cekirdek} · DÜĞÜM: {aggregate.totalNodes}</span>
         </div>
       </footer>
     </div>

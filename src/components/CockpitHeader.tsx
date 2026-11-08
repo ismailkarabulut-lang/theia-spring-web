@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { StatusPill } from './StatusPill';
 import { formatTurkishNumber } from '../utils/telemetry';
-import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play } from 'lucide-react';
+import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play, Globe } from 'lucide-react';
 
-export type SectorTab = 'telemetry' | 'nodes' | 'security' | 'terminal' | 'calibration';
+export type SectorTab = 'harita' | 'telemetry' | 'security' | 'terminal' | 'calibration';
 
 interface CockpitHeaderProps {
   activeSector: SectorTab;
@@ -46,26 +46,26 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
 
   const sectors: { id: SectorTab; label: string; sectorCode: string; icon: React.ReactNode }[] = [
     {
+      id: 'harita',
+      label: 'HARİTA 3D',
+      sectorCode: 'SEKTÖR 01',
+      icon: <Globe className="w-3.5 h-3.5" />,
+    },
+    {
       id: 'telemetry',
       label: 'GENEL BAKIŞ',
-      sectorCode: 'SEKTÖR 01',
+      sectorCode: 'SEKTÖR 02',
       icon: <Activity className="w-3.5 h-3.5" />,
     },
     {
-      id: 'nodes',
-      label: 'DÜĞÜM MATRİSİ',
-      sectorCode: 'SEKTÖR 02',
-      icon: <Cpu className="w-3.5 h-3.5" />,
-    },
-    {
       id: 'security',
-      label: 'GÜVENLİK',
+      label: 'OLAY GÜNLÜĞÜ',
       sectorCode: 'SEKTÖR 03',
       icon: <ShieldAlert className="w-3.5 h-3.5" />,
     },
     {
       id: 'terminal',
-      label: 'KOMUT KONSOLU',
+      label: 'SOHBET',
       sectorCode: 'SEKTÖR 04',
       icon: <Terminal className="w-3.5 h-3.5" />,
     },

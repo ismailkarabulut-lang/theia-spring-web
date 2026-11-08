@@ -12,9 +12,13 @@ interface SectorOverviewProps {
   chartData: { time: number; val1: number; val2: number }[];
   cpuFreqMhz: number;
   cpuTempC: number;
+  cekirdek: number;
+  mhzDizi: number[];
+  yuk: { bir: number; bes: number; onbes: number } | null;
+  dbOzet: { mesaj: number; oturum: number } | null;
   onExecuteProtocol: (actionName: string, detail: string) => void;
   onSelectNode: (nodeId: string) => void;
-  onNavigateToSector: (sector: 'nodes' | 'security' | 'terminal' | 'calibration') => void;
+  onNavigateToSector: (sector: 'harita' | 'security' | 'terminal' | 'calibration') => void;
 }
 
 export const SectorOverview: React.FC<SectorOverviewProps> = ({
@@ -23,6 +27,10 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
   chartData,
   cpuFreqMhz,
   cpuTempC,
+  cekirdek,
+  mhzDizi,
+  yuk,
+  dbOzet,
   onExecuteProtocol,
   onSelectNode,
   onNavigateToSector,
@@ -83,7 +91,7 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
               </div>
               <span className="font-mono text-[10px] text-[#2DD4BF] flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#2DD4BF] signal-glow-teal" />
-                16 ÇEKİRDEK AKTİF
+                {cekirdek} ÇEKİRDEK AKTİF
               </span>
             </div>
 
@@ -110,8 +118,8 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
                 }
               />
               <MetricRow
-                label="TALİMAT / ÇEVRİM (IPC)"
-                value="2,48 IPC"
+                label="YÜK ORTALAMASI (1 / 5 / 15 dk)"
+                value={yuk ? `${formatTurkishNumber(yuk.bir, undefined, 2)} / ${formatTurkishNumber(yuk.bes, undefined, 2)} / ${formatTurkishNumber(yuk.onbes, undefined, 2)}` : '—'}
                 showDivider={false}
               />
             </div>
@@ -120,23 +128,31 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
           {/* Core Threads Bar Visualizer */}
           <div className="mt-4 pt-3 border-t border-white/5">
             <div className="flex items-center justify-between text-[10px] font-mono text-[#908DA9] mb-1.5">
-              <span>İŞ PARÇACIĞI YÜKLERİ [T0 - T7]</span>
-              <span className="text-white">DENGELİ</span>
+              <span>ÇEKİRDEK FREKANSLARI [{mhzDizi.length} ÇEKİRDEK]</span>
+              <span className="text-white">{mhzDizi.length ? 'CANLI' : 'BEKLENİYOR'}</span>
             </div>
-            <div className="grid grid-cols-8 gap-1.5">
-              {[62, 78, 45, 91, 55, 69, 41, 84].map((load, idx) => (
-                <div key={idx} className="flex flex-col items-center gap-1">
-                  <div className="w-full bg-white/5 h-12 rounded-[3px] p-0.5 flex flex-col justify-end">
-                    <div
-                      className={`w-full rounded-[2px] transition-all ${
-                        load > 85 ? 'bg-[#E85D24]' : load > 70 ? 'bg-[#EF9F27]' : 'bg-[#7C6EF5]'
-                      }`}
-                      style={{ height: `${load}%` }}
-                    />
+            <div
+              className="grid gap-1.5"
+              style={{ gridTemplateColumns: `repeat(${Math.max(mhzDizi.length, 1)}, minmax(0, 1fr))` }}
+            >
+              {(mhzDizi.length ? mhzDizi : [0]).map((mhz, idx) => {
+                const tepe = Math.max(...(mhzDizi.length ? mhzDizi : [1]), 1);
+                const oran = Math.round((mhz / tepe) * 100);
+                return (
+                  <div key={idx} className="flex flex-col items-center gap-1">
+                    <div className="w-full bg-white/5 h-12 rounded-[3px] p-0.5 flex flex-col justify-end">
+                      <div
+                        className={`w-full rounded-[2px] transition-all ${
+                          oran > 85 ? 'bg-[#E85D24]' : oran > 70 ? 'bg-[#EF9F27]' : 'bg-[#7C6EF5]'
+                        }`}
+                        style={{ height: `${Math.max(oran, 4)}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-[8px] text-[#48465B]">Ç{idx}</span>
+                    <span className="font-mono text-[8px] text-[#908DA9]">{mhz}</span>
                   </div>
-                  <span className="font-mono text-[8px] text-[#48465B]">T{idx}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -170,8 +186,8 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
 
             <div className="space-y-1">
               <MetricRow
-                label="TOPLAM VERİ VERİMİ"
-                value={formatTurkishNumber(aggregate.totalThroughputKb, 'KB/s')}
+                label="DB MESAJ / OTURUM"
+                value={dbOzet ? `${formatTurkishNumber(dbOzet.mesaj)} / ${formatTurkishNumber(dbOzet.oturum)}` : '—'}
                 accentColor="#2DD4BF"
               />
               <MetricRow
@@ -200,7 +216,7 @@ export const SectorOverview: React.FC<SectorOverviewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onNavigateToSector('nodes')}
+                onClick={() => onNavigateToSector('harita')}
                 className="font-mono text-[10px] text-[#c6bfff] hover:underline cursor-pointer"
               >
                 TÜMÜNÜ İNCELE →
