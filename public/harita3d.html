@@ -264,8 +264,9 @@ button.on {
     <div id="menu">
       <button id="bAdd">+ Düğüm</button>
       <button id="bJson">JSON</button>
-      <button id="bRot" class="on">Dönüş</button>
+      <button id="bRot">Dönüş</button>
       <button id="bFlow" class="on">Akış</button>
+      <button id="bSigdir">Sığdır</button>
       <button id="bSifir">Konumları sıfırla</button>
     </div>
   </div>
@@ -343,7 +344,7 @@ links:[
  ['bt','mercek','temel olur',1],['pdb','mercek','veri',1],['spring','saha','çevrimdışı',1],['pano','tdil','pano dili',1]]
 };
 
-let D, sel = null, rot = true, flow = true;
+let D, sel = null, rot = false, flow = true;   // dönüş varsayılan kapalı: harita büyük görünsün
 try { D = JSON.parse(localStorage.getItem('theia3d-yatay-v5') || 'null'); } catch(e) {}
 if (!D || !D.nodes) D = JSON.parse(JSON.stringify(DEFAULT));
 const save = () => { try { localStorage.setItem('theia3d-yatay-v5', JSON.stringify(D)); } catch(e) {} };
@@ -788,7 +789,7 @@ cv.addEventListener('pointercancel', e => pts.delete(e.pointerId));
 cv.addEventListener('wheel', e => {
   e.preventDefault();
   zoomElle = true;
-  rad = Math.min(95, Math.max(9, rad * (1 + e.deltaY * 0.001)));
+  rad = Math.min(240, Math.max(6, rad * (1 + e.deltaY * 0.001)));
 }, { passive: false });
 
 /* ═══ ÇİFT TIK HEDEFLERİ ═══
@@ -972,10 +973,12 @@ bAdd.onclick = () => {
   sel = null;
   form({ label: '', mod: '', desc: '', layer: D.layers[0].id, st: 'plan' }, true);
 };
-bRot.onclick = () => { rot = !rot; bRot.classList.toggle('on', rot); };
+bRot.onclick = () => { rot = !rot; bRot.classList.toggle('on', rot); sigdir(); };
 bFlow.onclick = () => { flow = !flow; bFlow.classList.toggle('on', flow); };
 
 const JS = document.getElementById('js');
+bSigdir.onclick = () => { th = 0; ph = 1.38; sigdir(); };
+
 bSifir.onclick = async () => {
   if (!confirm('Taşınmış tüm gezegenler kendi yerine dönsün mü?')) return;
   try {
@@ -1122,6 +1125,11 @@ function frame() {
         k.y = o.y + o.hh * 1.04;
       }
     }
+    /* ekran dışına çıkmasın: sağ/sol ve alt sınır */
+    const yariG = k.gg / 2 + 4;
+    if (k.x < yariG) { k.x = yariG; k.e.style.left = k.x + 'px'; }
+    if (k.x > w - yariG) { k.x = w - yariG; k.e.style.left = k.x + 'px'; }
+    if (k.y > h - k.hh - 36) k.y = h - k.hh - 36;
     k.e.style.top = k.y + 'px';
     konmus.push(k);
   });
@@ -1168,6 +1176,58 @@ async function canliTazele() {
   canliIsaret();
 }
 
+/* ═══ SIĞDIR: dönen sahnenin HER açısında tamamı görünsün ═══ */
+function sigdir() {
+  const p = Object.values(pos);
+  if (!p.length) return;
+  const box = new THREE.Box3().setFromPoints(p);
+  sifir.copy(box.getCenter(new THREE.Vector3()));
+
+  const UST = 60, ALT = 104, PAD = 84;    // etiket + gösterge payı (ölçüldü: legend üstü 486/520)
+  const sol = PAD, sag = innerWidth - PAD, ust = UST, alt = innerHeight - ALT;
+  const v = new THREE.Vector3();
+
+  const bak = (r, aci) => {
+    Cam.aspect = innerWidth / innerHeight;
+    Cam.updateProjectionMatrix();
+    const m = sifir;
+    Cam.position.set(
+      m.x + r * Math.sin(ph) * Math.sin(aci),
+      m.y + r * Math.cos(ph),
+      m.z + r * Math.sin(ph) * Math.cos(aci)
+    );
+    Cam.lookAt(m);
+    Cam.updateMatrixWorld();
+  };
+
+  const aciSayisi = rot ? 24 : 1;            // dönüş kapalıysa tek açı: harita daha büyük
+  const sigarMi = (r) => {
+    for (let i = 0; i < aciSayisi; i++) {
+      bak(r, rot ? i * Math.PI / 12 : th);
+      for (const q of p) {
+        v.copy(q).project(Cam);
+        const X = (v.x + 1) / 2 * innerWidth;
+        const Y = (1 - v.y) / 2 * innerHeight;
+        if (X < sol || X > sag || Y < ust || Y > alt) return false;
+      }
+    }
+    return true;
+  };
+
+  // ikili arama: sığan en küçük uzaklık
+  let iyi = 240, kotu = 9;
+  if (!sigarMi(240)) { rad = 240; }          // 240'ta bile sığmıyorsa yapacak şey yok
+  else {
+    for (let i = 0; i < 16; i++) {
+      const orta = (iyi + kotu) / 2;
+      if (sigarMi(orta)) iyi = orta; else kotu = orta;
+    }
+    rad = Math.min(240, iyi * 1.02);
+  }
+  bak(rad, th);
+  window.__sigdir = { rad: +rad.toFixed(2), alan: { sol, sag, ust, alt }, aci_sayisi: 24 };
+}
+
 /* test/otomasyon kancası: düğümlerin ekran koordinatları */
 window.__dugum = () => meshes.map(m => {
   const v = m.position.clone().project(Cam);
@@ -1180,8 +1240,12 @@ window.__dugum = () => meshes.map(m => {
 });
 
 build();
+sigdir();
 frame();
 canliTazele();
+window.addEventListener('resize', () => sigdir());
+/* çerçeve yerleşimi oturduktan sonra bir kez daha sığdır (rad'ı sıfırlamadan) */
+setTimeout(() => { try { sigdir(); } catch (e) {} }, 900);
 setInterval(canliTazele, 20000);
 
 /* taşınmış gezegenler: sunucudaki kalıcı konumlar (tarayıcıdan bağımsız) */
@@ -1191,7 +1255,7 @@ fetch('/api/harita/konumlar')
     const k = (d && d.konumlar) || {};
     const adet = Object.keys(k).length;
     window.__tasima = { kayitli: adet };
-    if (adet) { Object.assign(KONUM, k); build(); }
+    if (adet) { Object.assign(KONUM, k); build(); sigdir(); }
   })
   .catch(() => { window.__tasima = { kayitli: 0, hata: true }; });
 
