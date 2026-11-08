@@ -531,7 +531,7 @@ function build() {
 
     // Soft glow halo
     const glow = new THREE.Mesh(
-      new THREE.SphereGeometry(s * (x.st === 'plan' ? 1.45 : 1.80), 20, 16),
+      new THREE.SphereGeometry(s * (x.st === 'plan' ? 1.12 : 1.25), 20, 16),   // ışıma gezegene yapışık
       new THREE.MeshBasicMaterial({
         color: c,
         transparent: true,
