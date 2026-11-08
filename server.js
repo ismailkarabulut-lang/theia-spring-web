@@ -168,35 +168,153 @@ app.get('/api/sistem', (_req, res) => {
 });
 
 /* ---- gerçek sohbet: Hermes gateway /v1/responses köprüsü ---- */
+/* ---- sohbet + arşiv: gateway oturum API'si (kalıcı, tarayıcıdan bağımsız) ---- */
+const GW_API = 'http://127.0.0.1:8642';
+
+async function gw(yol, secenek = {}) {
+  if (!GW_KEY) throw new Error('gateway anahtarı yok (~/.hermes/.env API_SERVER_KEY)');
+  const r = await fetch(`${GW_API}${yol}`, {
+    ...secenek,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${GW_KEY}`,
+      ...(secenek.headers || {}),
+    },
+    signal: AbortSignal.timeout(secenek.timeout || 300000),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d?.error?.message || `gateway HTTP ${r.status}`);
+  return d;
+}
+
+// ARŞİV: oturum listesi — kaynak state.db, tarayıcı verisi silinse de durur
+app.get('/api/oturumlar', async (req, res) => {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 60, 200);
+    const offset = Number(req.query.offset) || 0;
+    const d = await gw(`/api/sessions?limit=${limit}&offset=${offset}`, { timeout: 20000 });
+    const oturumlar = (d.data || []).map((s) => ({
+      id: s.id,
+      baslik: s.title || '(başlıksız)',
+      mesaj: s.message_count || 0,
+      baslangic: s.started_at ? new Date(s.started_at * 1000).toISOString() : null,
+      kaynak: s.source || null,
+      model: s.model || null,
+    }));
+    res.json({ var_daha: !!d.has_more, oturumlar });
+  } catch (e) {
+    res.status(502).json({ hata: `arşiv okunamadı: ${e.message}` });
+  }
+});
+
+// ARŞİV: tek oturumun tam transkripti (kırpma yok)
+app.get('/api/oturum/:id', async (req, res) => {
+  try {
+    const d = await gw(`/api/sessions/${encodeURIComponent(req.params.id)}/messages?limit=1000`, { timeout: 60000 });
+    const ham = d.data || [];
+    const mesajlar = ham
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .map((m) => ({
+        rol: m.role,
+        metin: typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? ''),
+        ts: m.timestamp || null,
+        arac: (m.tool_calls || [])
+          .map((c) => c?.function?.name || c?.name || c?.tool || '')
+          .filter(Boolean),
+      }))
+      .filter((m) => m.metin.trim() || m.arac.length);
+    res.json({ id: req.params.id, toplam: ham.length, mesajlar });
+  } catch (e) {
+    res.status(502).json({ hata: `oturum okunamadı: ${e.message}` });
+  }
+});
+
+// SOHBET: oturum sabit — her mesaj yeni oturum AÇMAZ
 app.post('/api/sohbet', async (req, res) => {
   const mesaj = String(req.body?.mesaj || '').trim();
   if (!mesaj) return res.status(400).json({ hata: 'mesaj boş' });
-  if (!GW_KEY) return res.status(503).json({ hata: 'gateway anahtarı bulunamadı (~/.hermes/.env API_SERVER_KEY)' });
   const basla = Date.now();
   try {
-    const r = await fetch(GW_URL, {
+    let oturumId = String(req.body?.oturumId || '').trim();
+    let yeniOturum = false;
+    if (!oturumId) {
+      const y = await gw('/api/sessions', {
+        method: 'POST',
+        body: JSON.stringify({ title: mesaj.slice(0, 60) }),
+        timeout: 20000,
+      });
+      oturumId = y?.session?.id;
+      if (!oturumId) throw new Error('oturum açılamadı');
+      yeniOturum = true;
+    }
+    const c = await gw(`/api/sessions/${encodeURIComponent(oturumId)}/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GW_KEY}` },
-      body: JSON.stringify({ model: 'hermes-agent', input: mesaj }),
-      signal: AbortSignal.timeout(120000),
+      body: JSON.stringify({ message: mesaj }),
+      timeout: 300000,
     });
-    const d = await r.json();
-    if (!r.ok) return res.status(502).json({ hata: d?.error?.message || `gateway HTTP ${r.status}` });
-    const metin = (d.output || [])
-      .flatMap((o) => (o.type === 'message' ? (o.content || []) : []))
-      .map((c) => c.text || '')
-      .filter(Boolean)
-      .join('\n')
-      .trim();
-    res.json({ cevap: metin || '(boş yanıt)', sureMs: Date.now() - basla, id: d.id || null });
+    res.json({
+      cevap: c?.message?.content || '(boş yanıt)',
+      oturumId,
+      yeniOturum,
+      sureMs: Date.now() - basla,
+      token: c?.usage || null,
+    });
   } catch (e) {
-    res.status(502).json({ hata: `gateway ulaşılamadı: ${e?.message || e}` });
+    res.status(502).json({ hata: `sohbet: ${e.message}` });
   }
 });
+
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store');
   next();
+});
+
+/* ---- yerel model köprüsü: ollama :11434 (yardımcı işçi, bulut değil) ---- */
+const OLLAMA = 'http://127.0.0.1:11434';
+const YEREL_MODEL = process.env.THEIA_YEREL_MODEL || 'qwen2.5:3b-instruct';
+
+app.get('/api/yerel/durum', async (_req, res) => {
+  try {
+    const r = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(4000) });
+    const d = await r.json();
+    res.json({ model: YEREL_MODEL, yuklu: (d.models || []).map((m) => m.name), hazir: (d.models || []).some((m) => m.name.startsWith(YEREL_MODEL.split(':')[0])) });
+  } catch (e) {
+    res.status(503).json({ hata: `ollama yok: ${e?.message || e}` });
+  }
+});
+
+app.post('/api/yerel', async (req, res) => {
+  const mesaj = String(req.body?.mesaj || '').trim();
+  if (!mesaj) return res.status(400).json({ hata: 'mesaj boş' });
+  const sistem = String(req.body?.sistem || 'Kısa ve net yanıt ver. Türkçe şart değil.');
+  const basla = Date.now();
+  try {
+    const r = await fetch(`${OLLAMA}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: req.body?.model || YEREL_MODEL,
+        stream: false,
+        options: { temperature: 0.3, num_predict: Number(req.body?.maxToken || 512) },
+        messages: [{ role: 'system', content: sistem }, { role: 'user', content: mesaj }],
+      }),
+      signal: AbortSignal.timeout(300000),
+    });
+    const d = await r.json();
+    if (!r.ok) return res.status(502).json({ hata: d?.error || `ollama HTTP ${r.status}` });
+    const sure = Date.now() - basla;
+    const uretimMs = d.eval_duration ? d.eval_duration / 1e6 : null;
+    res.json({
+      cevap: d.message?.content || '',
+      sureMs: sure,
+      token: d.eval_count || 0,
+      tokS: uretimMs && d.eval_count ? Math.round((d.eval_count / (uretimMs / 1000)) * 10) / 10 : null,
+      model: d.model,
+    });
+  } catch (e) {
+    res.status(502).json({ hata: `ollama ulaşılamadı: ${e?.message || e}` });
+  }
 });
 
 app.get('/api/olaylar', async (_req, res) => {
