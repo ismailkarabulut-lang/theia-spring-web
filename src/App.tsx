@@ -9,6 +9,7 @@ import { SectorCalibration } from './components/SectorCalibration';
 import { SectorKasa } from './components/SectorKasa';
 import { SectorKullanim } from './components/SectorKullanim';
 import { SectorPersona } from './components/SectorPersona';
+import { NabizKarti } from './components/NabizKarti';
 import {
   NodeData,
   SecurityEvent,
@@ -357,7 +358,9 @@ export default function App() {
         )}
 
         {activeSector === 'telemetry' && (
-          <SectorOverview
+          <div className="space-y-3">
+            <NabizKarti />
+            <SectorOverview
             nodes={nodes}
             aggregate={aggregate}
             chartData={chartData}
@@ -375,7 +378,8 @@ export default function App() {
               setSelectedNodeId(nodeId);
             }}
             onNavigateToSector={(sec) => setActiveSector(sec)}
-          />
+            />
+          </div>
         )}
 
         {activeSector === 'security' && (
