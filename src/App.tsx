@@ -8,6 +8,7 @@ import { SectorSohbet } from './components/SectorSohbet';
 import { SectorCalibration } from './components/SectorCalibration';
 import { SectorKasa } from './components/SectorKasa';
 import { SectorKullanim } from './components/SectorKullanim';
+import { SectorPersona } from './components/SectorPersona';
 import {
   NodeData,
   SecurityEvent,
@@ -108,7 +109,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration', 'kasa', 'kullanim'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -424,6 +425,10 @@ export default function App() {
 
         {activeSector === 'kullanim' && (
           <SectorKullanim />
+        )}
+
+        {activeSector === 'persona' && (
+          <SectorPersona />
         )}
       </main>
 
