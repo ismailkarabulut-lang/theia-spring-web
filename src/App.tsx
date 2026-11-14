@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CockpitHeader, SectorTab } from './components/CockpitHeader';
 import { SectorOverview, PersonaSnapshot } from './components/SectorOverview';
-import { SectorSecurity } from './components/SectorSecurity';
 import { SectorOlay } from './components/SectorOlay';
 import { UCLAR } from './config';
 import { SectorSohbet } from './components/SectorSohbet';
