@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { StatusPill } from './StatusPill';
 import { formatTurkishNumber } from '../utils/telemetry';
-import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play, Globe } from 'lucide-react';
+import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play, Globe, BookOpen } from 'lucide-react';
 
-export type SectorTab = 'harita' | 'telemetry' | 'security' | 'terminal' | 'calibration';
+export type SectorTab = 'harita' | 'telemetry' | 'security' | 'terminal' | 'calibration' | 'kasa';
 
 interface CockpitHeaderProps {
   activeSector: SectorTab;
@@ -74,6 +74,12 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
       label: 'KALİBRASYON',
       sectorCode: 'SEKTÖR 05',
       icon: <Sliders className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'kasa',
+      label: 'HAFIZA KASASI',
+      sectorCode: 'SEKTÖR 06',
+      icon: <BookOpen className="w-3.5 h-3.5" />,
     },
   ];
 

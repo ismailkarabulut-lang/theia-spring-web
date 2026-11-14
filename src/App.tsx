@@ -6,6 +6,7 @@ import { SectorOlay } from './components/SectorOlay';
 import { UCLAR } from './config';
 import { SectorSohbet } from './components/SectorSohbet';
 import { SectorCalibration } from './components/SectorCalibration';
+import { SectorKasa } from './components/SectorKasa';
 import {
   NodeData,
   SecurityEvent,
@@ -106,7 +107,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration', 'kasa'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -414,6 +415,10 @@ export default function App() {
             aggregate={aggregate}
             onResetCalibration={handleResetCalibration}
           />
+        )}
+
+        {activeSector === 'kasa' && (
+          <SectorKasa />
         )}
       </main>
 
