@@ -7,6 +7,7 @@ import { UCLAR } from './config';
 import { SectorSohbet } from './components/SectorSohbet';
 import { SectorCalibration } from './components/SectorCalibration';
 import { SectorKasa } from './components/SectorKasa';
+import { SectorKullanim } from './components/SectorKullanim';
 import {
   NodeData,
   SecurityEvent,
@@ -107,7 +108,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration', 'kasa'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration', 'kasa', 'kullanim'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -419,6 +420,10 @@ export default function App() {
 
         {activeSector === 'kasa' && (
           <SectorKasa />
+        )}
+
+        {activeSector === 'kullanim' && (
+          <SectorKullanim />
         )}
       </main>
 
