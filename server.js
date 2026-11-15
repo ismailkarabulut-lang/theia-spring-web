@@ -6,10 +6,15 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
+import { fileURLToPath } from 'url';
 
 const execFileP = promisify(execFile);
+// Uygulama kökü: paketlendiğinde (asar) cwd farklı olur, __dirname her zaman doğru.
+const KOK = path.dirname(fileURLToPath(import.meta.url));
+// Yazılabilir veri klasörü: pakette asar salt-okunur, Electron kendi veri klasörünü verir.
+const VERI_DIR = process.env.THEIA_DATA_DIR || path.join(KOK, 'data');
 const PORT = Number(process.env.THEIA_WEB_PORT || 8791);
 const LOG_DIR = path.join(process.env.HOME || '/home/ismail', '.hermes', 'logs');
 const MAX_FILES = 10;
@@ -289,7 +294,8 @@ app.use((req, res, next) => {
 });
 
 /* ---- harita: taşınmış gezegen konumları (kalıcı, dosyada) ---- */
-const KONUM_DOSYA = path.join(process.cwd(), 'data', 'harita-konumlar.json');
+try { fs.mkdirSync(VERI_DIR, { recursive: true }); } catch { /* var */ }
+const KONUM_DOSYA = path.join(VERI_DIR, 'harita-konumlar.json');
 
 function konumlariOku() {
   try { return JSON.parse(fs.readFileSync(KONUM_DOSYA, 'utf8')); } catch { return {}; }
@@ -375,7 +381,71 @@ app.post('/api/tts', async (req, res) => {
   }
 });
 
-app.use(express.static(path.join(process.cwd(), 'dist')));
+// ---- /api/stt — ses -> metin (faster-whisper, yerel, ücretsiz) ----
+// Gövde: ham ses (audio/webm, audio/wav...). ffmpeg ile 16k mono wav'a çevrilir.
+const STT_SCRIPT = path.join(process.env.HOME || '/home/ismail', '.hermes', 'scripts', 'stt.py');
+// Kalıcı STT servisi (model bellekte). Yoksa ilk istekte başlatılır.
+const STT_SUNUCU = path.join(process.env.HOME || '/home/ismail', '.hermes', 'scripts', 'stt-sunucu.py');
+const STT_PORT = 8792;
+let sttBasladi = false;
+
+function sttServisiBaslat() {
+  if (sttBasladi) return;
+  sttBasladi = true;
+  try {
+    const p = spawn('python3', [STT_SUNUCU], { stdio: 'ignore', detached: false });
+    p.on('error', () => { sttBasladi = false; });
+    p.on('exit', () => { sttBasladi = false; });
+  } catch { sttBasladi = false; }
+}
+
+/** kalıcı servise sor; olmazsa script'e düş */
+async function sttCoz(wav) {
+  sttServisiBaslat();
+  for (let i = 0; i < 40; i++) {                    // servis ısınması için ~8 sn bekle
+    try {
+      const r = await fetch(`http://127.0.0.1:${STT_PORT}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: fs.readFileSync(wav),
+      });
+      if (r.ok) return await r.json();
+      throw new Error(`STT servisi HTTP ${r.status}`);
+    } catch {
+      await new Promise((s) => setTimeout(s, 200));
+    }
+  }
+  // yedek yol: tek seferlik script (yavaş ama çalışır)
+  const { stdout } = await execFileP('python3', [STT_SCRIPT, wav], { timeout: 300000 });
+  return JSON.parse(String(stdout || '{}').trim() || '{}');
+}
+
+app.post('/api/stt', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '30mb' }), async (req, res) => {
+  const veri = req.body;
+  if (!veri || !veri.length) return res.status(400).json({ hata: 'ses gövdesi boş' });
+  fs.mkdirSync(SES_TMP, { recursive: true });
+  const damga = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const giris = path.join(SES_TMP, `stt-${damga}.bin`);
+  const wav = path.join(SES_TMP, `stt-${damga}.wav`);
+  const basla = Date.now();
+  try {
+    fs.writeFileSync(giris, veri);
+    // 16k mono + ses normalizasyonu (mikrofon kazancı düşükse model boğulmasın)
+    await execFileP('ffmpeg', ['-y', '-i', giris,
+      '-ar', '16000', '-ac', '1',
+      '-af', 'dynaudnorm=f=180:g=12:p=0.92,loudnorm=I=-16:TP=-2:LRA=11',
+      '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
+    const d = await sttCoz(wav);
+    if (d.hata) return res.status(500).json(d);
+    res.json({ ...d, ms: Date.now() - basla, bayt: veri.length });
+  } catch (e) {
+    res.status(500).json({ hata: String((e && e.message) || e).slice(0, 240) });
+  } finally {
+    for (const f of [giris, wav]) { try { fs.unlinkSync(f); } catch { /* yok say */ } }
+  }
+});
+
+app.use(express.static(path.join(KOK, 'dist')));
 
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`[theia-web] hazır http://127.0.0.1:${PORT}`);
