@@ -192,7 +192,7 @@ export default function App() {
     };
 
     cek();
-    const t = setInterval(cek, Math.max(2000, sampleIntervalMs));
+    const t = setInterval(cek, Math.max(50, sampleIntervalMs));
     return () => { iptal = true; clearInterval(t); };
   }, [isLive, sampleIntervalMs]);
 
@@ -418,6 +418,8 @@ export default function App() {
             }}
             nodes={nodes}
             aggregate={aggregate}
+            latencyMs={latencyMs}
+            isLive={isLive}
             onResetCalibration={handleResetCalibration}
           />
         )}

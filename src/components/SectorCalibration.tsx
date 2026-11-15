@@ -20,6 +20,8 @@ interface SectorCalibrationProps {
   onToggleSound: () => void;
   nodes: NodeData[];
   aggregate: AggregateMetrics;
+  latencyMs: number;
+  isLive: boolean;
   onResetCalibration: () => void;
 }
 
@@ -38,6 +40,8 @@ export const SectorCalibration: React.FC<SectorCalibrationProps> = ({
   onToggleSound,
   nodes,
   aggregate,
+  latencyMs,
+  isLive,
   onResetCalibration,
 }) => {
   const intervals = [
@@ -245,13 +249,17 @@ export const SectorCalibration: React.FC<SectorCalibrationProps> = ({
 
             <div className="mt-4 pt-3 border-t border-white/5 space-y-1">
               <MetricRow
-                label="HESAPLANAN TOLERANS"
-                value="± %2,50"
+                label="SON ÖLÇÜM GECİKMESİ"
+                value={`${formatTurkishNumber(latencyMs, 'ms', 0)} · hedef ${formatTurkishNumber(sampleIntervalMs, 'ms', 0)}`}
                 accentColor="#4FA8D5"
               />
               <MetricRow
                 label="KALİBRASYON DURUMU"
-                value="KİLİTLİ & GEÇERLİ"
+                value={isLive ? `CANLI · ${sampleIntervalMs} MS` : 'DURDURULDU'}
+              />
+              <MetricRow
+                label="KALICILIK"
+                value="OTURUMLUK · YENİLEMEDE SIFIRLANIR"
                 showDivider={false}
               />
             </div>
@@ -296,7 +304,7 @@ export const SectorCalibration: React.FC<SectorCalibrationProps> = ({
             </div>
 
             <div className="mt-4 pt-3 border-t border-white/5 font-mono text-[10px] text-[#48465B] flex justify-between">
-              <span>ŞİFRELEME: SHA-256 İMZALI</span>
+              <span>İMZA: YOK · DÜZ JSON/CSV</span>
               <span>UYUMLULUK: AVIONICS IEEE-1451</span>
             </div>
           </div>
