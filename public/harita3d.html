@@ -47,11 +47,11 @@ html, body {
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
-  padding: 2px 7px;
-  border-radius: 8px;
+  padding: 1px 5px;
+  border-radius: 7px;
   background: rgba(4, 2, 14, 0.72);
   border: 1px solid rgba(255,255,255,0.06);
-  font-size: 9.3px;
+  font-size: 8.6px;
   font-weight: 700;
   letter-spacing: 0.04em;
   transition: opacity 0.25s, transform 0.2s, background 0.2s, box-shadow 0.2s;
@@ -467,7 +467,12 @@ function build() {
   D.layers.forEach((L, i) => {
     const ns = D.nodes.filter(x => x.layer === L.id);
     const adim = adimOf(ns);
-    const r = ns.length > 1 ? ((ns.length - 1) / 2) * adim + 2.6 : 2.0;
+    // Halka yarıçapı sütun genişliğini AŞMAYACAK: komşu katmana taşarsa
+    // düğümler arasında görünmez dev diskler oluşuyor (Kaptan'ın "ölü katman"ı).
+    const rHam = ns.length > 1 ? ((ns.length - 1) / 2) * adim + 2.6 : 2.0;
+    const r = Math.min(rHam, KOL / 2 - 1.0);
+    window.__halkaKirp = window.__halkaKirp || [];
+    if (rHam > r) window.__halkaKirp.push({ katman: L.id, istenen: +rHam.toFixed(2), kesilen: +r.toFixed(2) });
 
     const g = new THREE.RingGeometry(r + 1.05, r + 1.12, 96);
     g.rotateY(Math.PI / 2);
@@ -1115,23 +1120,35 @@ function frame() {
     kutu.push({ e, x: (V.x + 1) / 2 * w, y: (1 - V.y) / 2 * h + 20,
                 hh: e.offsetHeight || 30, gg: e.offsetWidth || 120 });
   }
-  // ayni dikey bantta cakisan etiketleri asagi it
-  kutu.sort((a, b) => a.y - b.y);
-  const konmus = [];
+  // ── etiket çakışma çözümü: aşağıdan yukarı yerleştir, yatay kaydır ──
+  kutu.sort((a, b) => b.y - a.y);
+  const cakil = [];
+  const cakisiyor = (a, b) =>
+    Math.abs(a.x - b.x) < (a.gg + b.gg) / 2 + 6 &&
+    Math.abs(a.y - b.y) < Math.max(a.hh, b.hh) + 2;
+
   kutu.forEach(k => {
-    // yakinindaki TUM etiketlerle karsilastir (tek komsu yetmiyor)
-    for (const o of konmus) {
-      if (Math.abs(k.x - o.x) < (k.gg + o.gg) / 2 + 6 && k.y - o.y < o.hh * 1.04) {
-        k.y = o.y + o.hh * 1.04;
+    for (let tur = 0; tur < 6; tur++) {
+      for (const o of cakil) {
+        if (!cakisiyor(k, o)) continue;
+        const ust = o.y - Math.max(k.hh, o.hh) - 2;
+        if (ust >= 2) {
+          k.y = ust;                                            // dikey yer var: yukarı
+        } else {
+          k.y = Math.min(h - k.hh - 4, o.y + Math.max(k.hh, o.hh) + 2);
+          const yon = tur % 2 === 0 ? 1 : -1;                   // sağ/sol dönüşümlü
+          k.x = o.x + yon * ((o.gg + k.gg) / 2 + 12);
+        }
       }
     }
-    /* ekran dışına çıkmasın: sağ/sol ve alt sınır */
     const yariG = k.gg / 2 + 4;
-    if (k.x < yariG) { k.x = yariG; k.e.style.left = k.x + 'px'; }
-    if (k.x > w - yariG) { k.x = w - yariG; k.e.style.left = k.x + 'px'; }
-    if (k.y > h - k.hh - 36) k.y = h - k.hh - 36;
+    if (k.x < yariG) k.x = yariG;
+    if (k.x > w - yariG) k.x = w - yariG;
+    if (k.y < 2) k.y = 2;
+    if (k.y > h - k.hh - 4) k.y = h - k.hh - 4;
+    k.e.style.left = k.x + 'px';
     k.e.style.top = k.y + 'px';
-    konmus.push(k);
+    cakil.push(k);
   });
 
   requestAnimationFrame(frame);
@@ -1162,14 +1179,25 @@ function canliIsaret() {
 
 async function canliTazele() {
   try {
-    const [d, pr] = await Promise.all([
+    // Promise.all DEĞİL: uçlardan biri kapalıysa diğerlerinin güncellemesi
+    // durmasın (pano kapalıyken sdb/nabiz de donuyordu — Kaptan'ın "akış doğru mu" bulgusu).
+    const [dS, prS] = await Promise.allSettled([
       fetch(CANLI_URL.data, {cache:'no-store'}).then(r => r.json()),
       fetch(CANLI_URL.pano, {cache:'no-store'}).then(r => r.json())
     ]);
-    modYaz('sdb', `${Number(d.db.mesaj).toLocaleString('tr-TR')} mesaj · ${d.db.oturum} oturum`);
-    modYaz('nabiz', `:8777 · cpu %${Math.round(d.cpu)} · ram %${Math.round(d.ram.pct)}`);
-    modYaz('pano', `:8780 · ${pr.projects.length} kart`);
-    canliSon = new Date(); canliHata = false;
+    const d = dS.status === 'fulfilled' ? dS.value : null;
+    const pr = prS.status === 'fulfilled' ? prS.value : null;
+    if (d) {
+      modYaz('sdb', `${Number(d.db.mesaj).toLocaleString('tr-TR')} mesaj · ${d.db.oturum} oturum`);
+      modYaz('nabiz', `:8777 · cpu %${Math.round(d.cpu)} · ram %${Math.round(d.ram.pct)}`);
+    }
+    if (pr && pr.projects) {
+      modYaz('pano', `:8780 · ${pr.projects.length} kart`);
+    } else {
+      modYaz('pano', ':8780 · kapalı');
+    }
+    canliSon = new Date();
+    canliHata = !(d || pr);         // ikisi de düşerse gerçekten hata var
   } catch (e) {
     canliHata = true;               // sessiz: son değerler ekranda kalır
   }
