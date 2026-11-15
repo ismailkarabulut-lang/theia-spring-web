@@ -15,7 +15,7 @@ const LOG_DIR = path.join(process.env.HOME || '/home/ismail', '.hermes', 'logs')
 const MAX_FILES = 10;
 const MAX_BYTES = 256 * 1024;      // dosya başına son 256 KB
 const PENCERE_MS = 24 * 3600 * 1000;
-const SERVISLER = ['hermes-gateway', 'pano', 'theia-nabiz', 'tasarim-dili'];
+const SERVISLER = ['hermes-gateway', 'theia-nabiz', 'tasarim-dili'];   // pano (8780) 15.11: ölü referans, birim yok
 
 const TS_RE = /(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/;
 
