@@ -77,7 +77,7 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
     },
     {
       id: 'kasa',
-      label: 'HAFIZA KASASI',
+      label: 'YOLDAŞ KILAVUZU',
       sectorCode: 'SEKTÖR 06',
       icon: <BookOpen className="w-3.5 h-3.5" />,
     },
