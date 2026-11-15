@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theia Orb</title>
+<style>
+html,body{margin:0;height:100%;background:#020814;overflow:hidden;font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%}
+#ui{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#ui button{background:rgba(20,40,70,.6);color:#bcd;border:1px solid rgba(120,180,255,.35);border-radius:20px;padding:8px 14px;font-size:13px;cursor:pointer}
+#ui button:hover{background:rgba(40,80,130,.7)}
+body.embed #ui{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <button onclick="theia.setState('listening')">Ben konuşuyorum</button>
+  <button onclick="theia.setState('speaking')">Theia konuşuyor</button>
+  <button onclick="theia.setState('idle')">Boşta</button>
+  <button id="mic" onclick="startMic()">Mikrofon</button>
+</div>
+<script>
+/*
+ KULLANIM (uygulamadan):
+   theia.setState('listening')  -> sen konuşurken: çekirdek MAVİ, kalkan AMBER
+   theia.setState('speaking')   -> Theia konuşurken: çekirdek AMBER, kalkan MAVİ
+   theia.setState('idle')       -> bekleme (amber çekirdek, mavi kalkan, sakin)
+   theia.setLevel(0..1)         -> ses seviyesi (verilmezse simüle edilir); null = otomatik
+ iframe/webview için: postMessage({state:'speaking', level:0.6})
+ Kontrolleri gizlemek için dosyayı ?embed=1 ile aç.
+*/
+if(location.search.includes('embed'))document.body.classList.add('embed');
+const cv=document.getElementById('c'),mg=cv.getContext('2d');let g=mg;
+const oc=document.createElement('canvas'),og=oc.getContext('2d');
+let W,H,D=1;
+function rs(){D=devicePixelRatio||1;W=cv.width=innerWidth*D;H=cv.height*innerHeight*D;H=cv.height=innerHeight*D}
+addEventListener('resize',rs);rs();
+
+const BLUE=[50,160,255],AMB=[255,185,50],WHITE=[255,255,255];
+const mixc=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+
+let state='idle',mix=1,mixT=1,lvl=0,ext=null,t=0,micLvl=null;
+window.theia={
+  setState(s){state=s;mixT=(s==='listening')?0:1},
+  setLevel(v){ext=v}
+};
+addEventListener('message',e=>{const d=e.data||{};if(d.state)theia.setState(d.state);if('level' in d)theia.setLevel(d.level)});
+
+// ── kabuk noktaları ──
+const dots=Array.from({length:260},()=>{const u=Math.random()*2-1,a=Math.random()*6.283,r=Math.sqrt(1-u*u);
+  const k=0.5+Math.random()*0.45;return{x:r*Math.cos(a)*k,y:u*k,z:r*Math.sin(a)*k,p:Math.random()*6.28}});
+const hits=[];
+
+// ── DIŞ ZAR ÇİZGİ AĞI (referans: gözenekli, düzensiz) ──
+const zarEnlem=[], zarBoylam=[];
+for(let i=1;i<13;i++) zarEnlem.push(-Math.PI/2+Math.PI*i/13);
+for(let i=0;i<18;i++)  zarBoylam.push(i/18*6.283);
+
+// ── AMBER ÖRGÜ: çekirdek içinde çapraz sıcak teller ──
+// her tel: faz, eğim, genlik, kalınlık
+const orguler=Array.from({length:12},(_,k)=>{
+  const aile = k < 6 ? 1 : -1;
+  const idx  = k % 6;
+  return {
+    aile, idx,
+    ofs: (idx - 2.5) / 2.5 * 0.70,        // eşit aralıklı
+    faz: idx * 0.72,                       // düzenli faz
+    gen: 0.13 + 0.05 * (idx / 5),
+    hiz: 0.22,
+    kal: 0.85
+  };
+});
+
+function proj(lat,lon,k,rot,tl){
+  let x=Math.cos(lat)*Math.cos(lon)*k,y=Math.sin(lat)*k,z=Math.cos(lat)*Math.sin(lon)*k;
+  return rotp(x,y,z,rot,tl);
+}
+function rotp(x,y,z,rot,tl){
+  const x1=x*Math.cos(rot)+z*Math.sin(rot),z1=-x*Math.sin(rot)+z*Math.cos(rot);
+  return[x1,y*Math.cos(tl)-z1*Math.sin(tl),y*Math.sin(tl)+z1*Math.cos(tl)];
+}
+
+function frame(ms){
+  t=ms/1000;
+  mix+=(mixT-mix)*0.06;
+  let tgt;
+  if(state==='listening'&&micLvl!=null)tgt=micLvl;
+  else if(ext!=null)tgt=ext;
+  else if(state==='speaking')tgt=0.45+0.3*Math.sin(t*7)*Math.sin(t*2.3)+0.1*Math.sin(t*13);
+  else if(state==='listening')tgt=0.2+0.1*Math.sin(t*3);
+  else tgt=0.08;
+  lvl+=(Math.max(0,Math.min(1,tgt))-lvl)*0.15;
+
+  const cx=W/2,cy=H*0.44,R=Math.min(W,H)*0.33*(1+lvl*0.05);
+  const core=mixc(BLUE,AMB,mix);      // çekirdek rengi
+  const rim=mixc(AMB,BLUE,mix);       // kalkan + zar (zıt)
+  const bright=mixc(core,WHITE,0.06);
+
+  g.globalCompositeOperation='source-over';
+  let bg=g.createRadialGradient(cx,cy,0,cx,cy,Math.max(W,H)*0.7);
+  bg.addColorStop(0,'#06142c');bg.addColorStop(1,'#010510');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.globalCompositeOperation='lighter';
+
+  // dış hale
+  let halo=g.createRadialGradient(cx,cy,R*0.7,cx,cy,R*1.7);
+  halo.addColorStop(0,rgba(rim,0.16+lvl*0.16));halo.addColorStop(1,rgba(rim,0));
+  g.fillStyle=halo;g.fillRect(0,0,W,H);
+
+  // cam küre
+  let gl=g.createRadialGradient(cx,cy,0,cx,cy,R*1.03);
+  gl.addColorStop(0,rgba(core,0.06+lvl*0.08));
+  gl.addColorStop(0.55,rgba(rim,0.07));
+  gl.addColorStop(0.85,rgba(rim,0.22+lvl*0.12));
+  gl.addColorStop(1,rgba(rim,0));
+  g.fillStyle=gl;g.beginPath();g.arc(cx,cy,R*1.03,0,6.283);g.fill();
+
+  // çekirdek sisi
+  let haze=g.createRadialGradient(cx,cy,0,cx,cy,R);
+  haze.addColorStop(0,rgba(core,0.30+lvl*0.2));haze.addColorStop(0.6,rgba(core,0.12+lvl*0.1));haze.addColorStop(1,rgba(core,0));
+  g.fillStyle=haze;g.beginPath();g.arc(cx,cy,R,0,6.283);g.fill();
+
+  // ── çekirdek dalgaları (Kaptan'ın kodu) ──
+  if(oc.width!==W||oc.height!==H){oc.width=W;oc.height=H}
+  g=og;g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter';
+  g.lineCap='round';g.lineJoin='round';
+  const N=74,steps=48;
+  for(let pass=0;pass<2;pass++){
+    g.lineWidth=(pass?0.9:3)*D;
+    g.strokeStyle=rgba(pass?bright:core,pass?0.105+lvl*0.085:0.020+lvl*0.018);
+    for(let k=0;k<N;k++){
+      const ang=((k*0.5698403)%1)*Math.PI+t*0.05,ca=Math.cos(ang),sa=Math.sin(ang);
+      const amp=R*(0.12+0.30*lvl)*(0.55+0.45*Math.sin(k*1.7));
+      const fr=(1.6+(k%7)*0.35)*Math.PI,ph=k*0.9,sp=0.6+(k%5)*0.25;
+      const u=((k*0.7548777)%1)*2-1,b=Math.sign(u)*Math.pow(Math.abs(u),1.35)*R*0.95;
+      g.beginPath();
+      for(let i=0;i<=steps;i++){
+        const s=(i/steps*2-1)*R*1.1;
+        const y=b+amp*Math.sin(s/R*fr*0.5+ph+t*sp);
+        const x2=s*ca-y*sa,y2=s*sa+y*ca;
+        i?g.lineTo(cx+x2,cy+y2):g.moveTo(cx+x2,cy+y2);
+      }
+      g.stroke();
+    }
+  }
+
+  // ── AMBER ÖRGÜ KATMANI (referanstan) ──
+  // çekirdeğin içinde, çapraz, birbirine geçen sıcak teller
+  const orguGuc=(0.22+lvl*0.40)*(0.75+0.25*Math.sin(t*0.7));
+  g.lineCap='round';
+  for(let o=0;o<orguler.length;o++){
+    const O=orguler[o];
+    g.beginPath();
+    let ilk=true;
+    for(let i=0;i<=52;i++){
+      const u=i/52*2-1;                       // -1..1
+      const x=u*R*0.98;
+      const y=(O.ofs*R) + O.aile*x*0.62
+              + Math.sin(u*2.6 + O.faz + t*O.hiz)*O.gen*R*0.20;
+      // çekirdek dairesi içinde kalsın
+      const d2=(x*x+y*y)/(R*R*0.98);
+      if(d2>1){ilk=true;continue}
+      const sonum=Math.pow(1-d2,0.55);        // kenara doğru sönüm
+      if(ilk){g.moveTo(cx+x,cy+y);ilk=false}else g.lineTo(cx+x,cy+y);
+      // parlaklık: çizginin kendisi (sonra stroke tek renk olacak)
+      if(i%8===0){ /* nokta vurgusu */ }
+    }
+    g.lineWidth=(O.kal*1.1)*D;
+    g.strokeStyle=rgba([255,200,110],0.052*orguGuc+0.012);
+    g.stroke();
+    // ikinci geçiş: ince parlak çekirdek çizgisi
+    g.lineWidth=(O.kal*0.55)*D;
+    g.strokeStyle=rgba([255,238,195],0.150*orguGuc+0.028);
+    g.stroke();
+  }
+
+  // dalgalar kenarda yumuşakça erisin
+  g.globalCompositeOperation='destination-in';
+  let mk=g.createRadialGradient(cx,cy,R*0.9,cx,cy,R*1.0);
+  mk.addColorStop(0,'rgba(0,0,0,1)');mk.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=mk;g.fillRect(0,0,W,H);
+  g=mg;g.globalCompositeOperation='lighter';g.drawImage(oc,0,0);
+
+  // ── DIŞ ZAR ÇİZGİ AĞI (referanstan) ──
+  const Rz=R*1.42, rot=t*0.13, tl=0.28;
+  g.lineWidth=0.9*D;
+  // enlem eğrileri
+  for(let i=0;i<zarEnlem.length;i++){
+    const lat=zarEnlem[i];
+    const taban=0.095+0.070*Math.sin(i*1.7+t*0.4);
+    g.strokeStyle=rgba(rim,taban*(1+lvl*0.5));
+    g.beginPath();
+    let ilk=true;
+    for(let j=0;j<=64;j++){
+      const lon=j/64*6.283;
+      const p=proj(lat,lon,1,rot,tl);
+      const x=cx+p[0]*Rz,y=cy+p[1]*Rz;
+      if(p[2]<-0.15){ilk=true;continue}       // arkada kalanları atla
+      ilk?g.moveTo(x,y):g.lineTo(x,y);ilk=false;
+    }
+    g.stroke();
+  }
+  // boylam eğrileri
+  for(let i=0;i<zarBoylam.length;i++){
+    const lon=zarBoylam[i];
+    const taban=0.085+0.060*Math.sin(i*2.1-t*0.35);
+    g.strokeStyle=rgba(rim,taban*(1+lvl*0.5));
+    g.beginPath();
+    let ilk=true;
+    for(let j=0;j<=44;j++){
+      const lat=-Math.PI/2+Math.PI*j/44;
+      const p=proj(lat,lon,1,rot,tl);
+      const x=cx+p[0]*Rz,y=cy+p[1]*Rz;
+      if(p[2]<-0.15){ilk=true;continue}
+      ilk?g.moveTo(x,y):g.lineTo(x,y);ilk=false;
+    }
+    g.stroke();
+  }
+  // zar üstünde öne çıkan parlak kırıntılar (düzensizlik)
+  for(let i=0;i<10;i++){
+    const lat=Math.sin(i*2.7+t*0.3)*1.3, lon=i*1.9+t*0.2;
+    const p=proj(lat,lon,1,rot,tl);
+    if(p[2]<0.2)continue;
+    const x=cx+p[0]*Rz,y=cy+p[1]*Rz;
+    const rr=(3+3*Math.abs(Math.sin(t*1.5+i)))*D;
+    const gr=g.createRadialGradient(x,y,0,x,y,rr);
+    gr.addColorStop(0,rgba(bright,0.16+lvl*0.2));gr.addColorStop(1,rgba(bright,0));
+    g.fillStyle=gr;g.fillRect(x-rr,y-rr,rr*2,rr*2);
+  }
+
+  // ── noktalar ──
+  const Rs=R*0.98;
+  dots.forEach((d,i)=>{
+    const p=rotp(d.x,d.y,d.z,rot,tl);
+    const tw=0.5+0.5*Math.sin(t*2+d.p);
+    g.fillStyle=rgba(i%2?core:rim,(0.2+0.5*tw)*((p[2]+1.4)/2.4));
+    g.beginPath();g.arc(cx+p[0]*Rs,cy+p[1]*Rs,(1+tw*1.2)*D,0,6.283);g.fill();
+  });
+
+  // ── enerji kalkanı (Kaptan'ın kodu) ──
+  const wob=th=>1+0.012*Math.sin(3*th+t*0.9)+0.010*Math.sin(5*th-t*1.3)+lvl*0.02*Math.sin(7*th+t*5);
+  const SEG=140,sw=[16,8,3.6,1.5],sal=[0.03,0.06,0.13,0.5];
+  g.lineCap='butt';g.lineJoin='round';
+  let pxy=null;
+  for(let i=0;i<=SEG;i++){
+    const th=i/SEG*6.283,r=R*wob(th),x=cx+Math.cos(th)*r,y=cy+Math.sin(th)*r;
+    if(pxy){
+      const tm=th-3.14159/SEG;
+      const n1=0.5+0.5*Math.sin(2*tm+t*0.9)*Math.sin(3*tm-t*0.6+1.3);
+      const a=(0.3+0.7*n1)*(1+lvl*0.7);
+      for(let w=0;w<4;w++){
+        g.lineWidth=sw[w]*D;g.strokeStyle=rgba(w>1?mixc(rim,WHITE,0.2):rim,sal[w]*a);
+        g.beginPath();g.moveTo(pxy[0],pxy[1]);g.lineTo(x,y);g.stroke();
+      }
+    }
+    pxy=[x,y];
+  }
+
+  // ── çarpışmalar (Kaptan'ın kodu) ──
+  const dt=Math.min(0.05,t-(frame.pt||t));frame.pt=t;
+  let n=0.4+lvl*3.5;
+  while(n>0&&hits.length<120){
+    if(Math.random()<Math.min(n,1))hits.push({a:Math.random()*6.283,w:(Math.random()<0.5?-1:1)*(0.5+Math.random()*1.1),
+      len:0.12+Math.random()*0.35,h:0.03+Math.random()*0.07,l:1,d:0.8+Math.random()*1.2,sd:Math.random()*100});
+    n--;
+  }
+  g.lineCap='round';
+  for(let i=hits.length-1;i>=0;i--){
+    const h=hits[i];h.l-=h.d*dt;if(h.l<=0){hits.splice(i,1);continue}
+    h.a+=h.w*dt;const al=Math.min(1,h.l*1.6),sg=Math.sign(h.w);
+    if(h.l>0.6){
+      const fr=(h.l-0.6)/0.4,x=cx+Math.cos(h.a)*R,y=cy+Math.sin(h.a)*R,fr2=R*0.14;
+      const gr=g.createRadialGradient(x,y,0,x,y,fr2);
+      gr.addColorStop(0,rgba(bright,0.5*fr));gr.addColorStop(1,rgba(bright,0));
+      g.fillStyle=gr;g.fillRect(x-fr2,y-fr2,fr2*2,fr2*2);
+    }
+    const m=8;
+    for(let pass=0;pass<2;pass++){
+      g.lineWidth=(pass?1.3:4)*D;g.strokeStyle=rgba(bright,(pass?0.85:0.12)*al);
+      g.beginPath();
+      for(let j=0;j<=m;j++){
+        const u=j/m,ang=h.a-sg*h.len*(1-u);
+        const rr=R*wob(ang)*(1+h.h*Math.sin(Math.PI*u)*(0.4+0.6*h.l)*(0.5+0.5*Math.sin(j*2.3+h.sd+t*18)));
+        const x=cx+Math.cos(ang)*rr,y=cy+Math.sin(ang)*rr;
+        j?g.lineTo(x,y):g.moveTo(x,y);
+      }
+      g.stroke();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ölçüm kancası (test için)
+window.__durum = () => ({ state, lvl, mix, micLvl });
+
+// Mikrofon seviyesi
+async function startMic(){
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ac=new AudioContext(),an=ac.createAnalyser();an.fftSize=512;
+    ac.createMediaStreamSource(st).connect(an);
+    const buf=new Uint8Array(an.fftSize);
+    theia.setState('listening');
+    (function loop(){
+      an.getByteTimeDomainData(buf);let s=0;
+      for(const v of buf){const x=(v-128)/128;s+=x*x}
+      micLvl=Math.min(1,Math.sqrt(s/buf.length)*5);
+      requestAnimationFrame(loop);
+    })();
+    document.getElementById('mic').textContent='Mikrofon açık';
+  }catch(e){document.getElementById('mic').textContent='Mikrofon yok'}
+}
+</script>
+</body>
+</html>
