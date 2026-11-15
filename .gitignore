@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# 3B haritada düğüm konumları — çalışma anında sürükleyerek değişir, repoyu kirletmesin
+data/harita-konumlar.json
