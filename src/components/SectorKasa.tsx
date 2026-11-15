@@ -12,6 +12,7 @@ interface Bolum {
   id: string;
   ad: string;
   metin: string;
+  degisim?: string;
 }
 
 interface Kasa {
@@ -121,6 +122,15 @@ function yasMetni(uretim: string): string {
   return `${Math.floor(sa / 24)} gün önce`;
 }
 
+/** Bölüm 7 günden eskiyse "ESKİ" işareti — tarih yanıltmasın. */
+function eskiMi(degisim?: string): boolean {
+  if (!degisim) return false;
+  const [g, a, y] = degisim.split(' ')[0].split('.').map(Number);
+  if (!g || !a || !y) return false;
+  const gun = (Date.now() - new Date(y, a - 1, g).getTime()) / 86400000;
+  return gun > 7;
+}
+
 export const SectorKasa: React.FC = () => {
   const [kasa, setKasa] = useState<Kasa | null>(null);
   const [hata, setHata] = useState<string | null>(null);
@@ -182,8 +192,14 @@ export const SectorKasa: React.FC = () => {
                 <div className={`font-mono text-[11px] font-bold tracking-[1.2px] ${sec ? 'text-[#2DD4BF]' : 'text-[#e6e0f2]'}`}>
                   {b.ad}
                 </div>
-                <div className="font-mono text-[9.5px] text-[#908DA9] mt-0.5">
-                  {b.metin?.length ?? 0} krk
+                <div className="font-mono text-[9.5px] text-[#908DA9] mt-0.5 flex items-center gap-1.5">
+                  <span>{b.metin?.length ?? 0} krk</span>
+                  {b.degisim && <span className="text-[#48465B]">· {b.degisim.split(' ')[0]}</span>}
+                  {eskiMi(b.degisim) && (
+                    <span className="px-1 py-[1px] rounded bg-[#E85D24]/15 text-[#E85D24] text-[8.5px] font-bold tracking-[1px]">
+                      ESKİ
+                    </span>
+                  )}
                 </div>
               </button>
             );
