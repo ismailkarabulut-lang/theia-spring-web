@@ -348,7 +348,9 @@ nodes:[
  {id:'tts',label:'SES · TTS',mod:'Android TTS · tr-TR',layer:'face',st:'live',desc:'Cevap altında OKU / DURDUR.'},
  {id:'tail',label:'TAILSCALE',mod:'serve · funnel kapalı',layer:'bridge',st:'live',desc:'Telefon ↔ laptop özel ağı.'},
  {id:'api',label:'THEIA API',mod:':8642 · /v1/responses',layer:'bridge',st:'live',desc:'Uygulamanın giriş kapısı; yalnız 127.0.0.1 dinler.'},
- {id:'desk',label:'THEIA DESKTOP',mod:'Electron · --skip-build',layer:'bridge',st:'partial',desc:'Masaüstü kabuğu (Electron); 19.11 ölçümü: süreç çalışmıyor. Açılış: theia desktop --skip-build.'},
+ {id:'desk',label:'THEIA DESKTOP',mod:'Electron penceresi · :8791',layer:'bridge',st:'live',desc:'Masaüstü kabuğu; kendi penceresinde açılır, sunucuyu systemd taşır. Açılış: masaüstündeki Theia Kokpit kısayolu.'},
+ {id:'kokpit',label:'KOKPİT',mod:':8791 · sektör panelleri',layer:'face',st:'live',desc:'Kokpit arayüzü (harita, nabız, görev paneli); veriyi kendi sunucusundan okur.'},
+ {id:'term',label:'TERMİNAL',mod:'uçbirim · komut',layer:'bridge',st:'live',desc:'Masaüstünde komut çalıştırılan uçbirim; Hermes ve bt komutları buradan çalışır.'},
  {id:'gw',label:'THEIA ÇEKİRDEK',mod:'v0.23.0 · systemd user',layer:'core',st:'live',desc:'Çekirdek: araç döngüsü, Telegram ve API aynı süreçte.'},
  {id:'ds',label:'DEEPSEEK',mod:'v4-flash · bulut',layer:'core',st:'live',desc:'Bulut model; yalnız düşünmek için. Çağrı/giriş sayıları burada sabit yazılmaz — canlı kaynak /usage.json.'},
  {id:'hm',label:'HAFIZA',mod:'USER.md · MEMORY.md',layer:'mem',st:'live',desc:'Uzun vadeli hafıza; tüm oturumlarda ortak.'},
@@ -371,22 +373,38 @@ nodes:[
  {id:'radar',label:'LLM RADAR',mod:'DEMO veri · OpenRouter fiyat',layer:'hor',st:'partial',desc:'Prototip v0.1; fiyat kaynağı OpenRouter, veri DEMO.'},
 ],
 links:[
- ['kaptan','tg','mesaj'],['kaptan','redmi','dokunma · ses'],['redmi','spring','çalıştırır'],
+ // 1) KAPTAN → iki ana kaynak
+ ['kaptan','desk','dokunma · ekran'],['kaptan','redmi','dokunma · ses'],
+ // 2) masaüstü kırılımı: uygulama · uçbirim · çekirdek · iletişim
+ ['desk','kokpit','uygulama'],['desk','term','uçbirim'],['desk','gw','systemd user'],
+ ['desk','mail','uzun cevap',1],['desk','tg','masaüstü istemcisi'],
+ // 3) telefon kırılımı
+ ['redmi','spring','çalıştırır'],['redmi','tg','telefon istemcisi'],
+ // 4) ORTAK: telegram → çekirdek
+ ['tg','gw','bot update'],
+ // 5) kokpit neyi okur
+ ['kokpit','nabiz','/data · :8777'],['kokpit','pano','projects · :8780'],['kokpit','sdb','/api/oturumlar'],
+ // 6) telefon içi: spring → ekran → viewmodel → kalıcılık
  ['spring','ui','Compose girişi'],['ui','vm','viewModel()'],['vm','sse','akış'],['vm','pk','loadPersona',1],
  ['vm','room','kalıcı yaz'],['room','vm','geçmiş yükle',1],['vm','tts','OKU'],
- ['sse','tail','HTTPS'],['pk','tail','store:false',1],['tail','api','serve → 8642'],['desk','gw','webapp'],['tg','gw','bot update'],
- ['api','gw','istek'],['gw','ds','model çağrısı'],['ds','gw','token akışı',1],
+ // 7) telefondan çekirdeğe giden yol
+ ['sse','tail','HTTPS'],['pk','tail','store:false',1],['tail','api','serve → 8642'],['api','gw','istek'],
+ // 8) çekirdek
+ ['gw','ds','model çağrısı'],['ds','gw','token akışı',1],
  ['gw','hm','sistem prompt'],['gw','sdb','oturum kaydı'],['gw','skills','araç/prosedür',1],
- ['timer','bt','run'],['sdb','arsiv','dışa aktarım'],['spring','nabiz','/pulse · 8443'],['bt','sdb','salt okunur'],['bt','pdb','snapshot yaz'],['bt','panel','çıktı'],
- ['gw','mail','uzun cevap',1],['map','spring','kodu okur'],
+ // 9) ölçüm katmanı
+ ['timer','bt','run'],['bt','sdb','salt okunur'],['bt','pdb','snapshot yaz'],['bt','panel','çıktı'],
+ ['sdb','arsiv','dışa aktarım'],['spring','nabiz','/pulse · 8443'],['map','spring','kodu okur'],
+ // 10) ufuk
  ['bt','mercek','temel olur',1],['pdb','mercek','veri',1],['spring','saha','çevrimdışı',1],['pano','tdil','pano dili',1],
+ // 11) bilinen eksik
  ['room','sdb','sohbet senkronu · YOK',1]]
 };
 
 let D, sel = null, rot = false, flow = true;   // dönüş varsayılan kapalı: harita büyük görünsün
-try { D = JSON.parse(localStorage.getItem('theia3d-yatay-v5') || 'null'); } catch(e) {}
+try { D = JSON.parse(localStorage.getItem('theia3d-yatay-v6') || 'null'); } catch(e) {}
 if (!D || !D.nodes) D = JSON.parse(JSON.stringify(DEFAULT));
-/* 19.11.2026 · ölçümle düzeltme — tarayıcıda saklı eski harita (theia3d-yatay-v5) varsa
+/* 19.11.2026 · ölçümle düzeltme — tarayıcıda saklı eski harita (theia3d-yatay-v6) varsa
    düzeltilen alanlar tazelenir; Kaptan'ın elle çizdiği öteki bağlara/düğümlere dokunulmaz.
    Kanıt: yön — telefon /pulse'u çeker (NabizBolumu.kt:78) · adres — tailscale serve → 127.0.0.1:8642
    düğümler — systemctl list-timers (8) · :8780 kapalı · electron süreci yok */
@@ -402,7 +420,7 @@ if (D && Array.isArray(D.nodes)) {
   D.nodes.forEach(n => { if (['timer', 'desk', 'pano'].indexOf(n.id) >= 0 && DEF[n.id]) {
     n.mod = DEF[n.id].mod; n.st = DEF[n.id].st; n.desc = DEF[n.id].desc; } });
 }
-const save = () => { try { localStorage.setItem('theia3d-yatay-v5', JSON.stringify(D)); } catch(e) {} };
+const save = () => { try { localStorage.setItem('theia3d-yatay-v6', JSON.stringify(D)); } catch(e) {} };
 
 /* ═══ SAHNE ═══ */
 const cv = document.getElementById('c');
