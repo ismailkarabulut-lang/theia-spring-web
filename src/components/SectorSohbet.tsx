@@ -188,8 +188,16 @@ export const SectorSohbet: React.FC = () => {
         /* autoGainControl KAPALI (Kaptan 19.11 ölçümü: açıkken ses 0 dB'ye dayanıp kırpılıyor,
            örneklerin %1,4'ü bozuk → kelimeler anlaşılmaz oluyor). Kazanç ayarını sunucudaki
            dynaudnorm/loudnorm yapıyor. */
-        audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true,
-                 autoGainControl: false, sampleRate: 48000 },
+        /* Chromium kendi ses işleme katmanını 'goog*' anahtarlarıyla kapatır; sadece
+           autoGainControl:false yetmiyor — ölçüm: aynı mikrofon, aynı anda, Chrome'un
+           kaydı +16 dB daha yüksek çıkıp kırpılıyor (7381 örnek), yerel uygulamada temiz. */
+        audio: {
+          channelCount: 1,
+          echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+          googEchoCancellation: false, googAutoGainControl: false, googAutoGainControl2: false,
+          googNoiseSuppression: false, googHighpassFilter: false, googTypingNoiseDetection: false,
+          sampleRate: 48000,
+        },
       });
 
       /* (1) Mikrofon otursun — açılıştaki donanım/AGC rampası kayda girmesin */

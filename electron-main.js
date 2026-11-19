@@ -7,11 +7,21 @@
  */
 import { app, BrowserWindow, Menu, shell, dialog } from 'electron';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const KOK = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.THEIA_WEB_PORT || 8791);
 const ADRES = `http://127.0.0.1:${PORT}`;
+
+/* Dahili mikrofonun analog kazancı %100'deyken ses karta girerken doyuyor (ölçüm 19.11:
+   sessiz odada bile tepe 0 dB, kayıtlarda binlerce kırpık örnek). PulseAudio/ALSA bir
+   noktada kendi kendine %100'e dönebiliyor; her açılışta %28'e sabitliyoruz. */
+function mikrofonKazanciniSabitle() {
+  execFile('sh', ['-c',
+    'pactl set-source-volume "$(pactl get-default-source)" 28% 2>/dev/null; amixer -q sset Capture 28% 2>/dev/null'],
+    () => { /* araç yoksa sessiz geç */ });
+}
 
 // Yazılabilir veri klasörü TEK olmalı (Kaptan 19.11): systemd servisi `theia-web` konumları
 // proje içindeki data/ klasörüne yazıyor (server.js: VERI_DIR = THEIA_DATA_DIR || KOK/data).
@@ -84,6 +94,10 @@ function pencereAc() {
     return { action: 'deny' };
   });
 
+  /* Mikrofon kazancını HER açılışta sabitle (Kaptan 19.11): dahili mikrofonun analog
+     kazancı %100'deyken ses karta girerken doyuyor; PulseAudio/ALSA bir noktada %100'e
+     dönebiliyor (ölçüldü: 23:42 kaydı kırpılmış). Pencere açılmadan önce ayarla. */
+  mikrofonKazanciniSabitle();
   pencereRef.loadURL(ADRES);
 
   /* Kara ekran koruması (Kaptan 19.11): sayfa bir kez yüklenemezse pencere boş kalıyordu.
