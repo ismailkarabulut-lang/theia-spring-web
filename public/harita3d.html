@@ -98,6 +98,23 @@ html, body {
 }
 #top > * { pointer-events: auto; }
 
+/* ── TAM EKRAN (Kaptan 19.11): barlar yerine göre açılır, boşta kapanır ── */
+#top, #leg { transition: opacity .28s ease, transform .28s ease; }
+body.tam #top.gizli { opacity: 0; transform: translateY(-14px); pointer-events: none; }
+body.tam #leg.gizli { opacity: 0; transform: translateY(14px); pointer-events: none; }
+#bTam { font-size: 15px; padding: 6px 10px; line-height: 1; }
+
+/* ── CANLI ŞERİT (Kaptan 19.11): veri her 20 sn tazelenir, düşerse sarıya döner ── */
+#canli { position: absolute; left: 12px; top: 56px; display: flex; align-items: center; gap: 7px;
+  padding: 5px 10px; border-radius: 9px; background: rgba(4,2,14,.55); border: 1px solid rgba(255,255,255,.07);
+  font-size: 10.5px; letter-spacing: .06em; color: rgba(255,255,255,.72);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 15; }
+#canli i { width: 7px; height: 7px; border-radius: 50%; background: #2DD4BF; box-shadow: 0 0 8px #2DD4BF;
+  animation: canliNabiz 2s infinite; }
+#canli.bayat { border-color: rgba(239,159,39,.5); color: #EF9F27; }
+#canli.bayat i { background: #EF9F27; box-shadow: 0 0 8px #EF9F27; animation: none; }
+@keyframes canliNabiz { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
+
 h1 {
   font-size: 12px;
   letter-spacing: 0.28em;
@@ -252,38 +269,7 @@ button.on {
   line-height: 1.5;
 }
 
-/* Görev paneli — telefonun gönderdiği görev aynası (:8777/gorev.json) */
-#gorev {
-  position: absolute;
-  left: 12px;
-  top: calc(56px + env(safe-area-inset-top, 0px));
-  width: min(260px, 26vw);
-  max-height: 52vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--pan);
-  border: 1px solid var(--ln);
-  border-radius: 16px;
-  padding: 10px 12px;
-  z-index: 18;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 12px 40px rgba(0,0,0,0.4);
-}
-#gorev.kapali #gListe, #gorev.kapali #gAlt { display: none; }
-#gorev .gbas { display: flex; align-items: center; gap: 8px; }
-#gorev .gbas b { font-size: 10px; letter-spacing: .22em; color: var(--ac); font-weight: 700; }
-#gorev .gbas span { font-size: 9.5px; color: var(--mu); margin-right: auto; letter-spacing: .04em; }
-#gorev .gbas button { padding: 2px 8px; font-size: 11px; line-height: 1.1; border-radius: 8px; }
-#gListe { overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.gv { border: 1px solid var(--ln); border-radius: 10px; padding: 5px 7px; background: rgba(255,255,255,0.03); }
-.gv b { display: block; font-size: 11px; font-weight: 600; line-height: 1.25; }
-.gv small { display: block; font-size: 9px; color: var(--mu); margin-top: 1px; }
-.gv.bitti b { text-decoration: line-through; color: var(--mu); }
-.gv.bitti { opacity: .6; }
-#gAlt { font-size: 9.5px; color: var(--mu); margin-top: 8px; letter-spacing: .03em; }
-#gAlt.hata { color: #E85D24; }
-@media (max-width: 760px) { #gorev { display: none; } }
+/* Görev paneli kaldırıldı: görev özeti artık kokpit üst barında tek satır (CockpitHeader.tsx). */
 </style>
 </head>
 <body>
@@ -293,6 +279,7 @@ button.on {
 <div id="top">
   <h1>THEIA · 3D · YATAY</h1>
   <div id="ayar">
+    <button id="bTam" title="Tam ekran" aria-label="Tam ekran">⛶</button>
     <button id="bMenu" title="Ayarlar" aria-label="Ayarlar">⚙️</button>
     <div id="menu">
       <button id="bAdd">+ Düğüm</button>
@@ -305,12 +292,8 @@ button.on {
   </div>
 </div>
 
+<div id="canli"><i></i><span>CANLI · bağlanıyor…</span></div>
 <div id="leg"></div>
-<div id="gorev">
-  <div class="gbas"><b>GÖREV</b><span id="gSayi">—</span><button id="gKapat" title="Paneli aç/kapat" aria-label="Görev panelini aç veya kapat">–</button></div>
-  <div id="gListe"></div>
-  <div id="gAlt">telefon aynası bekleniyor…</div>
-</div>
 <div id="panel"></div>
 <div id="js">
   <textarea id="jt" spellcheck="false"></textarea>
@@ -348,8 +331,7 @@ nodes:[
  {id:'tts',label:'SESLİ OKUMA',mod:'cihaz sesi · tr-TR',layer:'face',st:'live',desc:'Cevap altında OKU / DURDUR.'},
  {id:'tail',label:'ÖZEL AĞ',mod:'özel tünel · funnel kapalı',layer:'bridge',st:'live',desc:'Telefon ↔ laptop özel ağı.'},
  {id:'api',label:'GİRİŞ KAPISI',mod:':8642 · /v1/responses',layer:'bridge',st:'live',desc:'Uygulamanın giriş kapısı; yalnız 127.0.0.1 dinler.'},
- {id:'desk',label:'MASAÜSTÜ',mod:'Electron penceresi · :8791',layer:'bridge',st:'live',desc:'Masaüstü kabuğu; kendi penceresinde açılır, sunucuyu systemd taşır. Açılış: masaüstündeki Theia Kokpit kısayolu.'},
- {id:'kokpit',label:'KOKPİT',mod:':8791 · sektör panelleri',layer:'face',st:'live',desc:'Kokpit arayüzü (harita, nabız, görev paneli); veriyi kendi sunucusundan okur.'},
+ {id:'desk',label:'MASAÜSTÜ',mod:'Electron penceresi · :8791 · kokpit',layer:'bridge',st:'live',desc:'Masaüstü kabuğu; kendi penceresinde açılır, sunucuyu systemd taşır. Açılış: masaüstündeki Theia Kokpit kısayolu.'},
  {id:'term',label:'TERMİNAL',mod:'uçbirim · komut',layer:'bridge',st:'live',desc:'Masaüstünde komut çalıştırılan uçbirim; Hermes ve bt komutları buradan çalışır.'},
  {id:'gw',label:'ÇEKİRDEK',mod:'v0.23.0 · systemd user',layer:'core',st:'live',desc:'Çekirdek: araç döngüsü, Telegram ve API aynı süreçte.'},
  {id:'ds',label:'DÜŞÜNEN MODEL',mod:'v4-flash · bulut',layer:'core',st:'live',desc:'Bulut model; yalnız düşünmek için. Çağrı/giriş sayıları burada sabit yazılmaz — canlı kaynak /usage.json.'},
@@ -361,13 +343,14 @@ nodes:[
  {id:'bt',label:'BİLİŞSEL TAKİP',mod:'9 modül · kural tabanlı ölçüm',layer:'meas',st:'partial',desc:'Ritim, konu, açık döngü, sapma, tutarlılık. Çalışan 9 modül: bt1, bt3, p1–p5, t1, t4.'},
  {id:'pano',label:'PANO',mod:':8780 · pano.py + kontrol_merkezi.html',layer:'meas',st:'partial',desc:'Kartları STATUS.md dosyalarından okuyup tarayıcıya sunar; arayüzü kontrol_merkezi.html. Elle başlatılır (systemd birimi yok) — 19.11 ölçümü: :8780 kapalı.'},
  {id:'nabiz',label:'NABIZ',mod:':8777 · /pulse · /data',layer:'meas',st:'live',desc:'Telefonun canlı haritasını besleyen nabız ucu.'},
+ {id:'ses',label:'SES ÜRETİMİ',mod:':3900 · yerel TTS · F5',layer:'meas',st:'live',desc:'Yerel ses üretimi (F5 · supertonic3). Cevap sese burada çevrilir; aylık ücret yok. (19.11: :3900 dinliyor.)'},
  {id:'tdil',label:'TASARIM DİLİ',mod:':8790 · renk · tipografi · bileşen',layer:'meas',st:'live',desc:'Tasarım dili kataloğu: renk, tipografi, bileşen. Canlı örnek panodan (:8780/projects.json) gelir.'},
- {id:'timer',label:'ZAMANLAYICI',mod:'8 timer · 03:00 · 23:50',layer:'meas',st:'live',desc:'bt-daily, mesaj-arsiv, nabiz-alarm, tekrar-gozcu, config-yedek, ekip-rapor, hermes-snapshot, usb-yedek.'},
+ {id:'timer',label:'ZAMANLAYICI',mod:'9 timer · 03:00 · 03:30 · 23:50',layer:'meas',st:'live',desc:'nabiz-alarm, mesaj-arsiv, bt-daily, tekrar-gozcu, config-yedek, not-toplayici, ekip-rapor, hermes-snapshot, usb-yedek. (19.11 ölçümü: 9 birim koşuyor.)'},
  {id:'panel',label:'BT PANELİ',mod:'HTML pano',layer:'meas',st:'partial',desc:'Bilişsel Takip çıktısı; telefona açılması ayrı aşama.'},
  {id:'mail',label:'E-POSTA',mod:'SMTP · 5000+ karakter · onaylı',layer:'meas',st:'live',desc:'Uzun cevabı dosyalayıp onayla gönderir.'},
  {id:'map',label:'KOD HARİTASI',mod:'map.py · koddan üretim',layer:'meas',st:'live',desc:'Kotlin kaynağından üretilen kod haritası (map.py); elle çizilen tasarım haritası değil.'},
  {id:'mercek',label:'ANALİST',mod:'GÖLGE · ŞİMDİ · ÖNGÖRÜ',layer:'hor',st:'plan',desc:'Vizyon: kesitleri birleştiren yorum katmanı. Henüz inşa edilmedi.'},
- {id:'team',label:'EKİP',mod:'paralel alt-ajanlar',layer:'hor',st:'plan',desc:'Vizyon: işi bölen alt-ajanlar.'},
+ {id:'team',label:'EKİP',mod:'alt-ajan aracı · sınırlı kullanım',layer:'hor',st:'partial',desc:'Alt-ajan aracı (delegate) kurulu ve kullanılıyor; kalıcı takım değil, iş başına çağrılır.'},
  {id:'saha',label:'ÇEVRİMDIŞI MOD',mod:'çevrimdışı mod',layer:'hor',st:'plan',desc:'Vizyon: telefonun tek başına çalışması.'},
 
  {id:'radar',label:'MODEL RADARI',mod:'DEMO veri · OpenRouter fiyat',layer:'hor',st:'partial',desc:'Prototip v0.1; fiyat kaynağı OpenRouter, veri DEMO.'},
@@ -376,7 +359,7 @@ links:[
  // 1) KAPTAN → iki ana kaynak
  ['kaptan','desk','dokunma · ekran'],['kaptan','redmi','dokunma · ses'],
  // 2) masaüstü kolu: uygulama · uçbirim · çekirdek · köprü · zamanlayıcı · iletişim
- ['desk','kokpit','uygulama'],['desk','term','uçbirim'],['desk','gw','çekirdek · systemd'],
+ ['desk','term','uçbirim'],['desk','gw','çekirdek · systemd'],
  ['desk','tail','tailscale serve'],['desk','timer','8 zamanlayıcı'],
  ['desk','mail','uzun cevap',1],['desk','map','kod haritası',1],['desk','tg','masaüstü istemcisi'],
  // 3) telefon kolu
@@ -389,15 +372,15 @@ links:[
  ['gw','sdb','oturum kaydı'],['gw','ds','model çağrısı'],['ds','gw','token akışı',1],
  ['gw','hm','sistem prompt'],['gw','skills','araç/prosedür',1],
  ['gw','team','vizyon',1],['gw','radar','prototip',1],
- // 7) kokpit neyi okur
- ['kokpit','nabiz','/data · :8777'],['kokpit','pano','projects · :8780'],
+ // 7) masaüstü neyi okur
+ ['desk','nabiz','/data · :8777'],['desk','pano','projects · :8780'],
  // 8) telefon içi: spring → ekran → viewmodel → kalıcılık
  ['spring','ui','Compose girişi'],['ui','vm','viewModel()'],['vm','room','kalıcı yaz'],
  ['vm','pk','loadPersona',1],['vm','sse','akış'],['vm','tts','OKU'],
  ['room','vm','geçmiş yükle',1],['sse','tail','HTTPS',1],
  // 9) ölçüm katmanı
  ['timer','bt','run'],['bt','pdb','snapshot yaz'],['bt','panel','çıktı'],['bt','sdb','salt okunur',1],
- ['sdb','arsiv','dışa aktarım'],['spring','nabiz','/pulse · 8443'],['pano','tdil','pano dili',1],
+ ['sdb','arsiv','dışa aktarım'],['gw','ses','seslendirme'],['spring','nabiz','/pulse · 8443'],['pano','tdil','pano dili',1],
  // 10) ufuk
  ['bt','mercek','temel olur',1],['pdb','mercek','veri',1],['spring','saha','çevrimdışı',1],
  // 11) bilinen eksik (ağaca girmez, kesikli çizilir)
@@ -425,6 +408,48 @@ if (D && Array.isArray(D.nodes)) {
 }
 const save = () => { try { localStorage.setItem('theia3d-yatay-v6', JSON.stringify(D)); } catch(e) {} };
 
+/* ═══ 19.11 DÜĞÜM DÜZELTMELERİ ═══
+   Tarayıcıda saklı eski harita (localStorage) varsa da uygulanır — idempotent.
+   Kaynak: canlı ölçüm (systemctl list-timers · ss -ltnp · :3900 dinliyor). */
+(function dugumDuzelt() {
+  const bul = id => D.nodes.find(n => n.id === id);
+  const t = bul('timer');
+  if (t) {
+    t.mod = '9 timer · 03:00 · 03:30 · 23:50';
+    t.desc = 'nabiz-alarm, mesaj-arsiv, bt-daily, tekrar-gozcu, config-yedek, not-toplayici, ekip-rapor, hermes-snapshot, usb-yedek. (19.11 ölçümü: 9 birim koşuyor.)';
+  }
+  const ek = bul('team');
+  if (ek) {
+    ek.st = 'partial';
+    ek.mod = 'alt-ajan aracı · sınırlı kullanım';
+    ek.desc = 'Alt-ajan aracı (delegate) kurulu ve kullanılıyor; kalıcı takım değil, iş başına çağrılır.';
+  }
+  const dsk = bul('desk');
+  if (dsk) dsk.mod = 'Electron penceresi · :8791 · kokpit';
+  if (bul('kokpit')) {
+    D.nodes = D.nodes.filter(n => n.id !== 'kokpit');
+    /* DİKKAT: bağ nesne biçiminde saklanmışsa ASLA yeniden yazma (19.11'de tüm bağları sildi) */
+    if (Array.isArray(D.links)) {
+      const duz = D.links.every(l => Array.isArray(l));
+      if (duz) {
+        D.links = D.links
+          .map(l => [l[0] === 'kokpit' ? 'desk' : l[0], l[1] === 'kokpit' ? 'desk' : l[1], l[2], l[3]])
+          .filter(l => l[0] !== l[1]);
+      }
+    }
+  }
+  /* ONARIM: bağ listesi boş/kopuksa varsayılan bağlarla doldur (bozuk durum kendini toparlasın) */
+  if (!Array.isArray(D.links) || D.links.length < 10) {
+    D.links = DEFAULT.links.map(l => l.slice());
+  }
+  if (!bul('ses')) {
+    D.nodes.push({ id: 'ses', label: 'SES ÜRETİMİ', mod: ':3900 · yerel TTS · F5', layer: 'meas', st: 'live',
+      desc: 'Yerel ses üretimi (F5 · supertonic3). Cevap sese burada çevrilir; aylık ücret yok. (19.11: :3900 dinliyor.)' });
+    D.links.push(['gw', 'ses', 'seslendirme']);
+  }
+  save();
+})();
+
 /* ═══ SAHNE ═══ */
 const cv = document.getElementById('c');
 const LB = document.getElementById('lbls');
@@ -435,7 +460,7 @@ R.toneMapping = THREE.ACESFilmicToneMapping;
 R.toneMappingExposure = 1.15;
 
 const S = new THREE.Scene();
-const Cam = new THREE.PerspectiveCamera(48, 1, 0.1, 300);
+const Cam = new THREE.PerspectiveCamera(48, 1, 0.1, 700);   // 300 → 700: kısa/yanık pencerede daha geriye çekilmek gerekiyor (Kaptan 19.11)
 
 // Soft ambient + key light
 const amb = new THREE.AmbientLight(0x2a2040, 0.55);
@@ -519,7 +544,8 @@ function sapma(metin) {
    Ebeveynlik "bağlar listesinde İLK gelen" kuralıyla kurulur; kesikli bağlar
    (bilinen eksik) ağaca girmez, çapraz bağ olarak yalnız çizilir. */
 const AGAC = true;
-const AGAC_DY = 11.5;   // seviyeler arası dikey mesafe
+const AGAC_DY = 16.0;   // seviyeler arası dikey mesafe (Kaptan 19.11: alan yukarı doğru genişlesin)
+const DY_OLCEK = 1.16;  // sahne dikey yayılması — elle taşınmış konumlar da bu oranda gerilir (Kaptan 19.11)
 const AGAC_DX = 5.8;    // yapraklar arası yatay aralık
 
 function agacYerlesim() {
@@ -582,6 +608,10 @@ function agacYerlesim() {
         );
   });
   window.__agac = { kok: KOK, seviye, disarida };
+
+  /* DİKEY YAYILMA: harita çok yassıydı (içerik 464 px, alan 553 px) — dikeyde ger.
+     Konumlar sunucuda gerilmemiş hâliyle durur; kaydederken geri bölünür. */
+  Object.keys(pos).forEach(id => { pos[id].y *= DY_OLCEK; });
 }
 
 function layout() {
@@ -657,7 +687,7 @@ function build() {
     if (hidden[x.layer]) return;
     const deg = D.links.filter(l => l[0] === x.id || l[1] === x.id).length;
     const buyut = x.st === 'plan' ? 1.60 : 1.28;           // gezegenler daha iri
-    const s = (0.42 + Math.min(deg, 9) * 0.062) * 1.40 * buyut;
+    const s = (0.42 + Math.min(deg, 9) * 0.062) * 3.00 * buyut;   // Kaptan 19.11: gezegenler belirgin olsun (1,40→3,00)
     const c = col(x.layer);
     const rgb = hexToRgb(c);
 
@@ -679,6 +709,8 @@ function build() {
     const m = new THREE.Mesh(geo, mat);
     m.position.copy(pos[x.id]);
     m.userData.id = x.id;
+    m.userData.rCekirdek = s;            // etiket gezegenin altına otursun (frame içinde kullanılıyor)
+    m.userData.hedefPx = (x.st === 'plan' ? 22 : 14) + Math.min(deg, 9) * 0.8;   // ekranda en az bu çapta görünür
     m.userData.baseScale = 1;
     m.userData.pulse = Math.random() * Math.PI * 2;
     G.add(m);
@@ -757,19 +789,23 @@ function build() {
     G.add(ln);
     edges.push({ l, ln, mat });
 
-    // Flow particle
-    const p = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 10, 8),
-      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9 })
+    // Akan tane: baş + 3 kuyruk noktası — yön gözle okunsun (Kaptan 19.11)
+    const TANE_R = 0.075;
+    const bas = new THREE.Mesh(
+      new THREE.SphereGeometry(TANE_R, 10, 8),
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.95, depthWrite: false })
     );
-    G.add(p);
-    parts.push({
-      p, cu,
-      t: Math.random(),
-      v: 0.12 + Math.random() * 0.18,
-      l,
-      trail: []
-    });
+    G.add(bas);
+    const kuyruk = [];
+    for (let i = 1; i <= 3; i++) {
+      const kn = new THREE.Mesh(
+        new THREE.SphereGeometry(TANE_R * (1 - i * 0.18), 8, 6),
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55 / i, depthWrite: false })
+      );
+      G.add(kn);
+      kuyruk.push(kn);
+    }
+    parts.push({ p: bas, kuyruk, cu, t: Math.random(), v: 0.22 + Math.random() * 0.16, l });
   });
 
   legend();
@@ -867,7 +903,7 @@ function konumKaydet(id) {
   fetch('/api/harita/konumlar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id, konum: [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)] })
+    body: JSON.stringify({ id, konum: [+p.x.toFixed(3), +(p.y / DY_OLCEK).toFixed(3), +p.z.toFixed(3)] })
   }).then(r => { if (r.ok) window.__sonKayit = Date.now(); }).catch(() => {});
 }
 
@@ -893,7 +929,7 @@ window.addEventListener('pointerup', () => {
   if (surukle.mesafe < 5) { surukle = null; document.body.style.cursor = ''; return; }  // tıklama: seçim bozulmasın
   const id = surukle.id;
   const p = pos[id];
-  if (p) KONUM[id] = [p.x, p.y, p.z];      // yeniden kurulumda yerinde kalsın
+  if (p) KONUM[id] = [p.x, p.y / DY_OLCEK, p.z];      // yeniden kurulumda yerinde kalsın (gerilmemiş hâli)
   surukle = null;
   document.body.style.cursor = '';
   konumKaydet(id);
@@ -943,7 +979,7 @@ cv.addEventListener('pointercancel', e => pts.delete(e.pointerId));
 cv.addEventListener('wheel', e => {
   e.preventDefault();
   zoomElle = true;
-  rad = Math.min(240, Math.max(6, rad * (1 + e.deltaY * 0.001)));
+  rad = Math.min(600, Math.max(6, rad * (1 + e.deltaY * 0.001)));
 }, { passive: false });
 
 /* ═══ ÇİFT TIK HEDEFLERİ ═══
@@ -1226,7 +1262,12 @@ function frame() {
   meshes.forEach(m => {
     m.userData.pulse += dt * 1.8;
     const pulse = 1 + Math.sin(m.userData.pulse) * 0.035;
-    const target = m.userData.baseScale * pulse;
+    /* En küçük görünür boy garantisi: kamera geri çekilince gezegen yine okunur kalsın (Kaptan 19.11) */
+    const dK = Cam.position.distanceTo(m.position);
+    const capK = 2 * Math.tan(Cam.fov * Math.PI / 360) * dK;
+    const pxBirim = (2 * (m.userData.rCekirdek || 1)) / capK * innerHeight;   // ölçek 1 iken piksel çapı
+    const kMin = pxBirim > 0 ? Math.max(1, (m.userData.hedefPx || 14) / pxBirim) : 1;
+    const target = m.userData.baseScale * pulse * kMin;
     m.scale.setScalar(m.scale.x + (target - m.scale.x) * 0.12);
   });
 
@@ -1237,16 +1278,22 @@ function frame() {
     }
   });
 
-  // Flow particles
+  // Flow particles — baş + kuyruk, en küçük 5,5 px (Kaptan 19.11)
   parts.forEach(q => {
     const visible = flow && (!sel || q.l[0] === sel || q.l[1] === sel);
     q.p.visible = visible;
+    (q.kuyruk || []).forEach(kn => { kn.visible = visible; });
     if (flow) {
       q.t = (q.t + dt * q.v) % 1;
       q.p.position.copy(q.cu.getPoint(q.t));
-      // Slight size pulse
-      const s = 0.9 + Math.sin(t * 4 + q.t * 10) * 0.2;
-      q.p.scale.setScalar(s);
+      const dT = Cam.position.distanceTo(q.p.position);
+      const capT = 2 * Math.tan(Cam.fov * Math.PI / 360) * dT;
+      const kOlcek = Math.max(0.001, (5.5 * capT) / (2 * innerHeight) / 0.075);
+      q.p.scale.setScalar(kOlcek * (0.9 + Math.sin(t * 4 + q.t * 10) * 0.2));
+      (q.kuyruk || []).forEach((kn, i) => {
+        kn.position.copy(q.cu.getPoint((q.t - (i + 1) * 0.035 + 1) % 1));
+        kn.scale.setScalar(kOlcek * (0.85 - i * 0.12));
+      });
     }
   });
 
@@ -1259,6 +1306,13 @@ function frame() {
   // Labels
   const w = innerWidth, h = innerHeight;
   const kutu = [];
+  /* Gezegen yarıçapı ekranda: etiket gezegenin ALTINA, dokunmadan oturur (Kaptan 19.11) */
+  const yar = {};
+  meshes.forEach(m => {
+    const d = Cam.position.distanceTo(m.position);
+    const cap = 2 * Math.tan(Cam.fov * Math.PI / 360) * d;
+    yar[m.userData.id] = ((m.userData.rCekirdek || 1) * m.scale.x) / cap * h;
+  });
   for (const id in lblEls) {
     V.copy(pos[id]).project(Cam);
     const e = lblEls[id];
@@ -1266,7 +1320,8 @@ function frame() {
     e.style.display = '';
     e.style.left = ((V.x + 1) / 2 * w) + 'px';
     e.style.zIndex = Math.round((1 - V.z) * 1000);
-    kutu.push({ e, x: (V.x + 1) / 2 * w, y: (1 - V.y) / 2 * h + 20,
+    const dy = (yar[id] || 7) + 4 + (e.offsetHeight || 30) / 2;
+    kutu.push({ e, x: (V.x + 1) / 2 * w, y: (1 - V.y) / 2 * h + dy,
                 hh: e.offsetHeight || 30, gg: e.offsetWidth || 120 });
   }
   // ── etiket çakışma çözümü: aşağıdan yukarı yerleştir, yatay kaydır ──
@@ -1277,14 +1332,18 @@ function frame() {
     Math.abs(a.y - b.y) < Math.max(a.hh, b.hh) + 2;
 
   kutu.forEach(k => {
+    /* Etiket yerleşimi başlık şeridine ve gösterge şeridine girmesin (Kaptan 19.11):
+       eski kod yukarı iterken 2 px'e kadar izin veriyordu, üst sıra başlığın üstüne çıkıyordu. */
+    const ustSinir = 58 + k.hh / 2;                 // başlık şeridinin hemen altı
+    const altSinir = h - 78 - k.hh / 2;             // gösterge şeridinin üstü
     for (let tur = 0; tur < 6; tur++) {
       for (const o of cakil) {
         if (!cakisiyor(k, o)) continue;
         const ust = o.y - Math.max(k.hh, o.hh) - 2;
-        if (ust >= 2) {
+        if (ust >= ustSinir) {
           k.y = ust;                                            // dikey yer var: yukarı
         } else {
-          k.y = Math.min(h - k.hh - 4, o.y + Math.max(k.hh, o.hh) + 2);
+          k.y = Math.min(altSinir, o.y + Math.max(k.hh, o.hh) + 2);
           const yon = tur % 2 === 0 ? 1 : -1;                   // sağ/sol dönüşümlü
           k.x = o.x + yon * ((o.gg + k.gg) / 2 + 12);
         }
@@ -1293,8 +1352,8 @@ function frame() {
     const yariG = k.gg / 2 + 4;
     if (k.x < yariG) k.x = yariG;
     if (k.x > w - yariG) k.x = w - yariG;
-    if (k.y < 2) k.y = 2;
-    if (k.y > h - k.hh - 4) k.y = h - k.hh - 4;
+    if (k.y < ustSinir) k.y = ustSinir;
+    if (k.y > altSinir) k.y = altSinir;
     k.e.style.left = k.x + 'px';
     k.e.style.top = k.y + 'px';
     cakil.push(k);
@@ -1307,8 +1366,8 @@ function frame() {
 /* ═══ CANLI VERİ (nabız + pano, 20 sn) ═══ */
 const CANLI_URL = {
   data:  'http://127.0.0.1:8777/data',
-  pano:  'http://127.0.0.1:8780/projects.json',
-  gorev: 'http://127.0.0.1:8777/gorev.json'   /* telefonun yazdığı görev aynası (CORS: *) */
+  pano:  'http://127.0.0.1:8780/projects.json'
+  /* görev aynası artık kokpit üst barında okunuyor (CockpitHeader.tsx) */
 };
 let canliSon = null, canliHata = false;
 
@@ -1330,69 +1389,18 @@ function canliIsaret() {
   n.style.color = canliHata ? '#E85D24' : '';
 }
 
-/* Görev aynası: telefon yazar (POST /gorev.json), kokpit okur.
-   Sunucu kapalı ya da dosya yoksa UYDURMA liste yazılmaz — açık "yok" durumu yazılır
-   (sunucunun kendi cümlesi g.not). Sıra: açık görevler önce, bitenler sonra. */
-function gorevYaz(g) {
-  const liste = document.getElementById('gListe');
-  const sayi  = document.getElementById('gSayi');
-  const alt   = document.getElementById('gAlt');
-  if (!liste || !sayi || !alt) return;
-  if (!g) {
-    sayi.textContent = '—';
-    alt.textContent = 'görev aynasına ulaşılamadı (:8777)';
-    alt.classList.add('hata');
-    return;
-  }
-  const t = Array.isArray(g.gorevler) ? g.gorevler : [];
-  if (!t.length) {
-    sayi.textContent = '0';
-    liste.innerHTML = '';
-    alt.textContent = g.not || 'telefon henüz görev göndermedi';
-    alt.classList.add('hata');
-    return;
-  }
-  const acik = t.filter(x => !x.done), biten = t.filter(x => x.done);
-  sayi.textContent = t.length + ' görev · ' + acik.length + ' açık';
-  alt.classList.remove('hata');
-  alt.textContent = (g.kaynak || 'kaynak yok') + (g.guncelleme ? ' · ' + g.guncelleme : '');
-  liste.innerHTML = [...acik, ...biten].map(x => {
-    const ek = [
-      [x.date, x.time].filter(Boolean).join(' '),
-      x.category,
-      (x.repeat && x.repeat !== 'yok') ? 'tekrar: ' + x.repeat : ''
-    ].filter(Boolean).join(' · ');
-    return '<div class="gv' + (x.done ? ' bitti' : '') + '"><b>' + esc(x.title || '(başlıksız)') +
-           '</b><small>' + esc(ek || '—') + '</small></div>';
-  }).join('');
-}
-
-/* panel aç/kapat: yalnız bu oturum (harita gibi saklanmaz) */
-(function gorevDugme() {
-  const b = document.getElementById('gKapat');
-  if (!b) return;
-  b.onclick = () => {
-    const p = document.getElementById('gorev');
-    p.classList.toggle('kapali');
-    const kapali = p.classList.contains('kapali');
-    b.textContent = kapali ? '+' : '–';
-    b.setAttribute('title', kapali ? 'Görev panelini aç' : 'Görev panelini kapat');
-    try { sigdir(); } catch (e) {}     /* harita yeni alana göre yeniden sığdırılır */
-  };
-})();
-
 async function canliTazele() {
+  let ozet = null;                 // canlı şerit için son iyi nabız verisi
   try {
     // Promise.all DEĞİL: uçlardan biri kapalıysa diğerlerinin güncellemesi
     // durmasın (pano kapalıyken sdb/nabiz de donuyordu — Kaptan'ın "akış doğru mu" bulgusu).
-    const [dS, prS, gS] = await Promise.allSettled([
+    const [dS, prS] = await Promise.allSettled([
       fetch(CANLI_URL.data, {cache:'no-store'}).then(r => r.json()),
-      fetch(CANLI_URL.pano, {cache:'no-store'}).then(r => r.json()),
-      fetch(CANLI_URL.gorev, {cache:'no-store'}).then(r => r.json())
+      fetch(CANLI_URL.pano, {cache:'no-store'}).then(r => r.json())
     ]);
     const d = dS.status === 'fulfilled' ? dS.value : null;
+    ozet = d;
     const pr = prS.status === 'fulfilled' ? prS.value : null;
-    const g = gS.status === 'fulfilled' ? gS.value : null;
     if (d) {
       modYaz('sdb', `${Number(d.db.mesaj).toLocaleString('tr-TR')} mesaj · ${d.db.oturum} oturum`);
       modYaz('nabiz', `:8777 · cpu %${Math.round(d.cpu)} · ram %${Math.round(d.ram.pct)}`);
@@ -1402,11 +1410,27 @@ async function canliTazele() {
     } else {
       modYaz('pano', ':8780 · kapalı');
     }
-    gorevYaz(g);
     canliSon = new Date();
-    canliHata = !(d || pr || g);    // hepsi düşerse gerçekten hata var
+    canliHata = !(d || pr);    // ikisi de düşerse gerçekten hata var
   } catch (e) {
     canliHata = true;               // sessiz: son değerler ekranda kalır
+  }
+  /* Canlı şerit: son tazeleme saati + nabız değerleri; veri düşerse sarıya döner */
+  const serit = document.getElementById('canli');
+  if (serit) {
+    const sp = serit.querySelector('span');
+    if (canliHata) {
+      serit.classList.add('bayat');
+      sp.textContent = 'BAYAT · son ' + (canliSon ? canliSon.toLocaleTimeString('tr-TR') : '—');
+    } else {
+      serit.classList.remove('bayat');
+      const parca = ['CANLI · ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })];
+      if (ozet) {
+        parca.push('cpu %' + Math.round(ozet.cpu), 'ram %' + Math.round(ozet.ram.pct),
+                   Number(ozet.db.mesaj).toLocaleString('tr-TR') + ' mesaj');
+      }
+      sp.textContent = parca.join(' · ');
+    }
   }
   canliIsaret();
 }
@@ -1418,12 +1442,9 @@ function sigdir() {
   const box = new THREE.Box3().setFromPoints(p);
   sifir.copy(box.getCenter(new THREE.Vector3()));
 
-  const UST = 60, ALT = 104, PAD = 84;    // etiket + gösterge payı (ölçüldü: legend üstü 486/520)
-  /* Görev paneli açıksa harita onun ALTINA girmesin: sol sınır panelin sağ kenarından başlar.
-     Panel kapalıyken (ve dar ekranda gizliyken) eski davranış aynen korunur. */
-  const gEl = document.getElementById('gorev');
-  const gAcik = gEl && getComputedStyle(gEl).display !== 'none' && !gEl.classList.contains('kapali');
-  const sol = gAcik ? Math.max(PAD, Math.round(gEl.getBoundingClientRect().right) + 68) : PAD;
+  const UST = 56, ALT = 96, PAD = 84;    // üst bar 50 px, alt gösterge 671 px — arada kalan alan haritaya (Kaptan 19.11)
+  /* Görev kartı haritadan kaldırıldı (üst barda tek satır) — sol sınır simetrik kalır. */
+  const sol = PAD;
   const sag = innerWidth - PAD, ust = UST, alt = innerHeight - ALT;
   const v = new THREE.Vector3();
 
@@ -1448,24 +1469,62 @@ function sigdir() {
         v.copy(q).project(Cam);
         const X = (v.x + 1) / 2 * innerWidth;
         const Y = (1 - v.y) / 2 * innerHeight;
-        if (X < sol || X > sag || Y < ust || Y > alt) return false;
+        /* +26: çakışma çözücü etiketi düğümün üstüne itebiliyor — üst sınırda o pay bırakılmazsa kırpılıyor */
+        if (X < sol || X > sag || Y < ust + 26 || Y > alt - 4) return false;
       }
     }
     return true;
   };
 
   // ikili arama: sığan en küçük uzaklık
-  let iyi = 240, kotu = 9;
-  if (!sigarMi(240)) { rad = 240; }          // 240'ta bile sığmıyorsa yapacak şey yok
-  else {
+  const sigdirFit = () => {
+    let iyi = 600, kotu = 9;
+    if (!sigarMi(600)) { rad = 600; return; }        // 600'de bile sığmıyorsa yapacak şey yok
     for (let i = 0; i < 16; i++) {
       const orta = (iyi + kotu) / 2;
       if (sigarMi(orta)) iyi = orta; else kotu = orta;
     }
-    rad = Math.min(240, iyi * 1.02);
+    rad = Math.min(600, iyi * 1.02);   // 19.11: buradaki 240 tavanı unutulmuştu — sığdırma 240'ta kırpılıyordu
+  };
+
+  /* DİKEY ORTALAMA (Kaptan 19.11): etiketler düğümün altında kaldığı için içerik ~40 px
+     aşağı kayıyor ve üstte boşluk kalıyor. Hedefi kaydır → içerik alanın ortasına oturur.
+     Sığdır ↔ ortala iki tur: kaydırma sınırı taşırabilir, ikinci turda yeniden sığdırılır. */
+  const dikOrtala = () => {
+    const wpp = (2 * Math.tan(Cam.fov * Math.PI / 360) * rad) / innerHeight;
+    for (let tur = 0; tur < 3; tur++) {
+      let yUst = Infinity, yAlt = -Infinity;
+      for (const q of p) {
+        v.copy(q).project(Cam);
+        const Y = (1 - v.y) / 2 * innerHeight + 13;   // etiket payının YARISI: kutu ortası hedeflenir (19.11)
+        yUst = Math.min(yUst, Y); yAlt = Math.max(yAlt, Y);
+      }
+      const fark = (yUst + yAlt) / 2 - (ust + alt) / 2;   // + ise içerik fazla aşağıda
+      if (Math.abs(fark) < 2) break;
+      sifir.y -= fark * wpp;                              // hedef aşağı → içerik yukarı
+      bak(rad, th);
+    }
+  };
+  /* DÜZELTME (19.11): eski sıra "sığdır → ortala" ile bitiyordu; ortalamanın dikey kaydırması
+     eğik kamerada derinliği de değiştirip yatay çerçeveyi bozuyor, son sığdırma geçersiz kalıyordu.
+     Artık üç tur (sığdır ↔ ortala) ve en sonda doğrulamalı son sığdırma var. */
+  for (let tur = 0; tur < 3; tur++) { sigdirFit(); bak(rad, th); dikOrtala(); }
+  sigdirFit(); bak(rad, th);
+
+  /* EMNİYET: ölçülen kutu hâlâ dışarı taşıyorsa yarıçapı kademeli büyüt (en fazla 20 adım) */
+  for (let i = 0; i < 20; i++) {
+    let tasti = false;
+    for (const q of p) {
+      v.copy(q).project(Cam);
+      const X = (v.x + 1) / 2 * innerWidth, Y = (1 - v.y) / 2 * innerHeight;
+      if (X < sol || X > sag || Y < ust + 20 || Y > alt) { tasti = true; break; }
+    }
+    if (!tasti) break;
+    rad = Math.min(600, rad * 1.06);
+    bak(rad, th);
+    if (rad >= 600) break;
   }
-  bak(rad, th);
-  window.__sigdir = { rad: +rad.toFixed(2), alan: { sol, sag, ust, alt }, aci_sayisi: 24 };
+  window.__sigdir = { rad: +rad.toFixed(2), alan: { sol, sag, ust, alt }, aci_sayisi: rot ? 24 : 1 };
 }
 
 /* test/otomasyon kancası: düğümlerin ekran koordinatları */
@@ -1477,6 +1536,37 @@ window.__dugum = () => meshes.map(m => {
     y: Math.round((1 - v.y) / 2 * innerHeight),
     derinlik: +v.z.toFixed(3)
   };
+});
+
+/* ═══ TAM EKRAN + KENDİLİĞİNDEN AÇILAN BARLAR (Kaptan 19.11) ═══
+   Tam ekranda üst bar ve alt gösterge gizli durur; fare üst/alt kenara yaklaşınca açılır,
+   1,6 sn hareketsizlikte yeniden kapanır. Böylece harita bütün pencereyi kullanır. */
+const TAM_ESIK = 70;
+let tamZaman = null;
+function barlariGoster(g) {
+  ['top', 'leg'].forEach(id => {
+    const e = document.getElementById(id);
+    if (e) e.classList.toggle('gizli', !g);
+  });
+}
+function tamBekle() {
+  clearTimeout(tamZaman);
+  tamZaman = setTimeout(() => { if (document.fullscreenElement) barlariGoster(false); }, 1600);
+}
+document.addEventListener('fullscreenchange', () => {
+  document.body.classList.toggle('tam', !!document.fullscreenElement);
+  barlariGoster(!document.fullscreenElement);
+  if (document.fullscreenElement) tamBekle();
+  setTimeout(() => { try { sigdir(); } catch (e) {} }, 160);
+});
+const tamDugme = document.getElementById('bTam');
+if (tamDugme) tamDugme.onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => alert('Tam ekran açılamadı — pencere izin vermiyor'));
+};
+addEventListener('mousemove', e => {
+  if (!document.fullscreenElement) return;
+  if (e.clientY < TAM_ESIK || e.clientY > innerHeight - TAM_ESIK) { barlariGoster(true); tamBekle(); }
 });
 
 build();

@@ -13,8 +13,13 @@ const KOK = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.THEIA_WEB_PORT || 8791);
 const ADRES = `http://127.0.0.1:${PORT}`;
 
-// Yazılabilir veri klasörü: paket içi (asar) salt-okunur, bu yüzden kullanıcı verisi.
-process.env.THEIA_DATA_DIR = path.join(app.getPath('userData'), 'data');
+// Yazılabilir veri klasörü TEK olmalı (Kaptan 19.11): systemd servisi `theia-web` konumları
+// proje içindeki data/ klasörüne yazıyor (server.js: VERI_DIR = THEIA_DATA_DIR || KOK/data).
+// Uygulama ayrı bir klasör (userData) kullanırsa aynı harita iki yerde tutulur; elle taşınan
+// konumlar bir açılışta görünür, diğerinde kaybolur. Paketlenmiş (asar) kurulumda proje içi
+// klasör salt-okunur olduğu için yalnız o durumda kullanıcı verisine düşülür.
+process.env.THEIA_DATA_DIR = process.env.THEIA_DATA_DIR ||
+  (app.isPackaged ? path.join(app.getPath('userData'), 'data') : path.join(KOK, 'data'));
 
 let pencereRef = null;
 let sunucuHazir = false;
@@ -80,6 +85,34 @@ function pencereAc() {
   });
 
   pencereRef.loadURL(ADRES);
+
+  /* Kara ekran koruması (Kaptan 19.11): sayfa bir kez yüklenemezse pencere boş kalıyordu.
+     Yükleme hatasında 2 sn sonra yeniden dene (en çok 5 kez). */
+  let yenidenDeneme = 0;
+  pencereRef.webContents.on('did-fail-load', (_e, kod, aciklama, adres, anaCerceve) => {
+    if (!anaCerceve) return;
+    if (yenidenDeneme >= 5) { console.error('[kokpit] yükleme başarısız:', kod, aciklama); return; }
+    yenidenDeneme++;
+    setTimeout(() => { try { pencereRef.loadURL(ADRES); } catch { /* yok say */ } }, 2000);
+  });
+  pencereRef.webContents.on('did-finish-load', () => { yenidenDeneme = 0; });
+}
+
+/* TEK ÖRNEK KİLİDİ (Kaptan 19.11): ikinci kez tıklanınca siyah pencere açılıyordu.
+   Artık ikinci çağrı yeni pencere açmaz, var olanı öne getirir. */
+const tekKilit = app.requestSingleInstanceLock();
+if (!tekKilit) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    try {
+      if (pencereRef && !pencereRef.isDestroyed()) {
+        if (pencereRef.isMinimized()) pencereRef.restore();
+        pencereRef.show();
+        pencereRef.focus();
+      }
+    } catch { /* yok say */ }
+  });
 }
 
 app.whenReady().then(async () => {

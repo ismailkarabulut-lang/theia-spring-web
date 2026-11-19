@@ -29,6 +29,28 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
   alertCount,
 }) => {
   const [timeStr, setTimeStr] = useState<string>('');
+  const [gorev, setGorev] = useState<{ acik: number; son: string; hata: boolean } | null>(null);
+
+  /* Görev aynası (:8777/gorev.json) — haritadaki kart kaldırıldı, özet burada tek satır.
+     Hata durumunda uydurma liste yazılmaz; açık "ulaşılamadı" durumu görünür. */
+  useEffect(() => {
+    let dur = false;
+    const cek = async () => {
+      try {
+        const r = await fetch('http://127.0.0.1:8777/gorev.json', { cache: 'no-store' });
+        const g = await r.json();
+        const t: any[] = Array.isArray(g?.gorevler) ? g.gorevler : [];
+        const acik = t.filter((x) => !x.done);
+        const son = (acik[0] || t[0])?.title || '';
+        if (!dur) setGorev({ acik: acik.length, son, hata: false });
+      } catch {
+        if (!dur) setGorev({ acik: 0, son: 'görev aynasına ulaşılamadı (:8777)', hata: true });
+      }
+    };
+    cek();
+    const iv = setInterval(cek, 20000);
+    return () => { dur = true; clearInterval(iv); };
+  }, []);
 
   useEffect(() => {
     const updateTime = () => {
@@ -140,6 +162,35 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
             status={overallStatus}
             label={overallStatus === 'ok' ? 'NOMİNAL' : overallStatus === 'warn' ? 'UYARI' : 'KRİTİK'}
           />
+        </div>
+
+        {/* Orta: GÖREV özeti — tek satır (haritadaki kart buraya taşındı) */}
+        <div className="hidden md:flex items-center gap-2 flex-1 min-w-0 mx-2 sm:mx-3 pl-3 border-l border-white/10 font-mono text-[10px] leading-none">
+          <span className="text-[#7C6EF5] font-extrabold tracking-[0.18em] uppercase shrink-0">GÖREV</span>
+          {gorev ? (
+            <>
+              <span
+                className={`shrink-0 font-bold ${
+                  gorev.hata ? 'text-[#E85D24]' : gorev.acik > 0 ? 'text-white' : 'text-[#908DA9]'
+                }`}
+              >
+                {gorev.acik} açık
+              </span>
+              {gorev.son && (
+                <>
+                  <span className="text-[#48465B] shrink-0">·</span>
+                  <span
+                    className={`truncate ${gorev.hata ? 'text-[#E85D24]' : 'text-[#908DA9]'}`}
+                    title={gorev.son}
+                  >
+                    {gorev.son}
+                  </span>
+                </>
+              )}
+            </>
+          ) : (
+            <span className="text-[#48465B]">yükleniyor…</span>
+          )}
         </div>
 
         {/* Right: Telemetric Gauges & Actions */}

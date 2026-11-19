@@ -54,6 +54,51 @@ const dots=Array.from({length:260},()=>{const u=Math.random()*2-1,a=Math.random(
   const k=0.5+Math.random()*0.45;return{x:r*Math.cos(a)*k,y:u*k,z:r*Math.sin(a)*k,p:Math.random()*6.28}});
 const hits=[];
 
+/* ── İÇ KARAKTER KALABALIĞI (Kaptan 19.11) ──
+   Kürenin içinde harf, kod işareti, sayı: yavaşça sürükleniyor.
+   Konuşma/düşünme durumunda aralarında bağlar kuruluyor. */
+const HARFLER='ABCÇDEFGHIJKLMNOPQRSTUVWXYZ0123456789{}[]()<>/\\|=+-*#%&@$λπΣ∆'.split('');
+const glifler=Array.from({length:320},()=>{
+  const u=Math.random()*2-1,a=Math.random()*6.283;
+  const dis=(0.30+0.70*Math.pow(Math.random(),0.55))*0.96;   // kabuğa doğru yayılım
+  return{ch:HARFLER[(Math.random()*HARFLER.length)|0],
+    bx:Math.sqrt(1-u*u)*dis*Math.cos(a),by:u*dis,bz:Math.sqrt(1-u*u)*dis*Math.sin(a),
+    ax:Math.random()*6.28,ay:Math.random()*6.28,az:Math.random()*6.28,
+    sx:0.35+Math.random()*0.85,sy:0.35+Math.random()*0.85,sz:0.35+Math.random()*0.85,
+    boy:10+Math.random()*9,al:0.40+Math.random()*0.45};
+});
+let baglar=[], atimSayaci=0, atimToplam=0;   // bağlar: {a,b,t,hiz}
+const ATIM_HIZ={idle:6,listening:30,thinking:85,speaking:22};
+
+/* ── GLİF ATLASI ──
+   Bütün karakterler TEK bir tuvale bir kez çizilir; karede aynı kaynaktan drawImage edilir.
+   (Ölçüm 19.11: 150 ayrı küçük tuvalden çizmek kareyi 62 → 7 fps'e düşürüyordu.) */
+const GB=[11,14,19];
+const AT={cv:null,cw:0,ch:0,kolon:24,hu:new Map()};
+function atlasKur(){
+  const px=Math.round(17*D), pad=6*D;
+  AT.cw=Math.ceil(px*0.95+pad*2); AT.ch=Math.ceil(px*1.45+pad*2);
+  const kar=[...new Set(HARFLER)];
+  const satir=Math.ceil(kar.length*9/AT.kolon);
+  const cv=document.createElement('canvas');
+  cv.width=AT.cw*AT.kolon; cv.height=AT.ch*satir;
+  const x=cv.getContext('2d');
+  x.textAlign='center'; x.textBaseline='middle';
+  AT.hu.clear();
+  kar.forEach((ch,ci)=>{
+    for(let bi=0;bi<3;bi++)for(let ai=0;ai<3;ai++){
+      const idx=ci*9+bi*3+ai;
+      const cx0=(idx%AT.kolon)*AT.cw, cy0=Math.floor(idx/AT.kolon)*AT.ch;
+      x.font=Math.round(GB[bi]*D)+'px ui-monospace,SFMono-Regular,monospace';
+      x.fillStyle='rgba(210,235,255,'+(0.26+ai*0.26).toFixed(2)+')';
+      x.fillText(ch,cx0+AT.cw/2,cy0+AT.ch/2);
+      AT.hu.set(ch+'|'+bi+'|'+ai,[cx0,cy0]);
+    }
+  });
+  AT.cv=cv;
+}
+atlasKur();
+
 // ── DIŞ ZAR ÇİZGİ AĞI (referans: gözenekli, düzensiz) ──
 const zarEnlem=[], zarBoylam=[];
 for(let i=1;i<13;i++) zarEnlem.push(-Math.PI/2+Math.PI*i/13);
@@ -85,16 +130,20 @@ function rotp(x,y,z,rot,tl){
 
 function frame(ms){
   t=ms/1000;
-  mix+=(mixT-mix)*0.06;
+  const dtf=Math.min(0.25, t-(frame.pt3||t));frame.pt3=t;   // gerçek kare süresi (sn)
+  mix+=(mixT-mix)*(1-Math.exp(-dtf*4));                     // renk geçişi kare hızından bağımsız
   let tgt;
   if(state==='listening'&&micLvl!=null)tgt=micLvl;
   else if(ext!=null)tgt=ext;
   else if(state==='speaking')tgt=0.45+0.3*Math.sin(t*7)*Math.sin(t*2.3)+0.1*Math.sin(t*13);
+  else if(state==='thinking')tgt=0.34+0.14*Math.sin(t*9.5)+0.05*Math.sin(t*23);
   else if(state==='listening')tgt=0.2+0.1*Math.sin(t*3);
   else tgt=0.08;
-  lvl+=(Math.max(0,Math.min(1,tgt))-lvl)*0.15;
+  const _h=Math.max(0,Math.min(1,tgt));
+  lvl+=(_h-lvl)*(1-Math.exp(-dtf*(_h>lvl?22:7)));   // hızlı açılır, yavaş söner — kare hızından bağımsız
 
-  const cx=W/2,cy=H*0.44,R=Math.min(W,H)*0.33*(1+lvl*0.05);
+  const cx=W/2,cy=H*0.44,R=Math.min(W,H)*0.33*(1+lvl*0.19);
+  frame.Rpx=R;
   const core=mixc(BLUE,AMB,mix);      // çekirdek rengi
   const rim=mixc(AMB,BLUE,mix);       // kalkan + zar (zıt)
   const bright=mixc(core,WHITE,0.06);
@@ -120,7 +169,7 @@ function frame(ms){
 
   // çekirdek sisi
   let haze=g.createRadialGradient(cx,cy,0,cx,cy,R);
-  haze.addColorStop(0,rgba(core,0.30+lvl*0.2));haze.addColorStop(0.6,rgba(core,0.12+lvl*0.1));haze.addColorStop(1,rgba(core,0));
+  haze.addColorStop(0,rgba(core,0.21+lvl*0.15));haze.addColorStop(0.6,rgba(core,0.09+lvl*0.08));haze.addColorStop(1,rgba(core,0));
   g.fillStyle=haze;g.beginPath();g.arc(cx,cy,R,0,6.283);g.fill();
 
   // ── çekirdek dalgaları (Kaptan'ın kodu) ──
@@ -177,9 +226,70 @@ function frame(ms){
     g.stroke();
   }
 
+  // ── İÇ KARAKTERLER: harf, kod, sayı — sürüklenme + bağ atımları ──
+  const _g0=performance.now();
+  const dtP=Math.min(0.12,t-(frame.pg||t));frame.pg=t;
+  const rotG=t*0.13, tlG=0.28;
+  const glifEkran=[];
+  g.textAlign='center';g.textBaseline='middle';
+  for(let i=0;i<glifler.length;i++){
+    const G=glifler[i];
+    const ox=Math.sin(t*G.sx+G.ax)*0.11, oy=Math.cos(t*G.sy+G.ay)*0.09, oz=Math.sin(t*G.sz+G.az)*0.11;
+    const p=rotp(G.bx+ox,G.by+oy,G.bz+oz,rotG,tlG);
+    const der=(p[2]+1.4)/2.4;
+    const x=cx+p[0]*R*0.98, y=cy+p[1]*R*0.98;
+    glifEkran.push({x,y,d:der});
+    const bi=der>0.72?2:(der>0.42?1:0);
+    const iv=Math.min(1, G.al*Math.max(0,der-0.10)*(0.60+lvl*0.95));
+    const ai=iv>0.62?2:(iv>0.32?1:0);                                  // parlaklık kovası
+    const hu=AT.hu.get(G.ch+'|'+bi+'|'+ai);
+    if(hu)g.drawImage(AT.cv,hu[0],hu[1],AT.cw,AT.ch,x-AT.cw/2,y-AT.ch/2,AT.cw,AT.ch);
+  }
+
+  /* konuşurken: bağlar tek bir bölgede toplanır — "cevap ilgili alana düşüyor" */
+  let hedef=-1;
+  if(state==='speaking'){
+    if(frame.hedef===undefined||frame.hedefT===undefined||t-frame.hedefT>4){frame.hedef=(Math.random()*glifEkran.length)|0;frame.hedefT=t;}
+    hedef=frame.hedef;
+    const H=glifEkran[hedef];
+    if(H){const rr=54*D,gr=g.createRadialGradient(H.x,H.y,0,H.x,H.y,rr);
+      gr.addColorStop(0,rgba([150,220,255],0.20+0.10*Math.sin(t*3)));gr.addColorStop(1,rgba([150,220,255],0));
+      g.fillStyle=gr;g.fillRect(H.x-rr,H.y-rr,rr*2,rr*2);}
+  }
+
+  // bağ kurma: duruma göre saniyedeki atım
+  const atimHiz=ATIM_HIZ[state]!==undefined?ATIM_HIZ[state]:3;
+  atimSayaci+=dtP*atimHiz;
+  while(atimSayaci>=1){
+    atimSayaci-=1; atimToplam++;
+    let A=(Math.random()*glifEkran.length)|0;
+    if(state==='speaking'&&hedef>=0&&Math.random()<0.65)A=hedef;
+    let B=(Math.random()*glifEkran.length)|0, enk=1e18;
+    for(let k=0;k<7;k++){                          // yakın komşuya bağlan
+      const c=(Math.random()*glifEkran.length)|0;
+      const d2=(glifEkran[c].x-glifEkran[A].x)**2+(glifEkran[c].y-glifEkran[A].y)**2;
+      if(d2>1&&d2<enk){enk=d2;B=c;}
+    }
+    if(baglar.length<220)baglar.push({a:A,b:B,t:0,hiz:1.8+Math.random()*1.6});
+  }
+  const bagRenk=state==='thinking'?[255,185,50]:[70,170,255];
+  for(let i=baglar.length-1;i>=0;i--){
+    const B=baglar[i]; B.t+=dtP*B.hiz;
+    if(B.t>=1){baglar.splice(i,1);continue}
+    const A=glifEkran[B.a],C=glifEkran[B.b]; if(!A||!C)continue;
+    const alf=Math.sin(Math.PI*B.t);
+    g.strokeStyle=rgba(bagRenk,0.46*alf);g.lineWidth=1.5*D;
+    g.beginPath();g.moveTo(A.x,A.y);g.lineTo(C.x,C.y);g.stroke();
+    const ux=A.x+(C.x-A.x)*B.t, uy=A.y+(C.y-A.y)*B.t, rr=3.4*D;
+    const gr=g.createRadialGradient(ux,uy,0,ux,uy,rr);
+    gr.addColorStop(0,rgba(mixc(bagRenk,WHITE,0.5),0.85*alf));gr.addColorStop(1,rgba(bagRenk,0));
+    g.fillStyle=gr;g.fillRect(ux-rr,uy-rr,rr*2,rr*2);
+  }
+
+  frame.gms=(frame.gms||0)*0.9+(performance.now()-_g0)*0.1;   // glif+bağ bölümünün kare maliyeti
   // dalgalar kenarda yumuşakça erisin
   g.globalCompositeOperation='destination-in';
-  let mk=g.createRadialGradient(cx,cy,R*0.9,cx,cy,R*1.0);
+  let mk=g.createRadialGradient(cx,cy,R*0.97,cx,cy,R*1.07);
   mk.addColorStop(0,'rgba(0,0,0,1)');mk.addColorStop(1,'rgba(0,0,0,0)');
   g.fillStyle=mk;g.fillRect(0,0,W,H);
   g=mg;g.globalCompositeOperation='lighter';g.drawImage(oc,0,0);
@@ -241,7 +351,7 @@ function frame(ms){
   });
 
   // ── enerji kalkanı (Kaptan'ın kodu) ──
-  const wob=th=>1+0.012*Math.sin(3*th+t*0.9)+0.010*Math.sin(5*th-t*1.3)+lvl*0.02*Math.sin(7*th+t*5);
+  const wob=th=>1+0.012*Math.sin(3*th+t*0.9)+0.010*Math.sin(5*th-t*1.3)+lvl*0.055*Math.sin(7*th+t*5);
   const SEG=140,sw=[16,8,3.6,1.5],sal=[0.03,0.06,0.13,0.5];
   g.lineCap='butt';g.lineJoin='round';
   let pxy=null;
@@ -290,12 +400,13 @@ function frame(ms){
       g.stroke();
     }
   }
+  frame.tms=(frame.tms||0)*0.9+(performance.now()-ms)*0.1;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // ölçüm kancası (test için)
-window.__durum = () => ({ state, lvl, mix, micLvl });
+window.__durum = () => ({ state, lvl, mix, micLvl, glif: glifler.length, atim: atimToplam, bag: baglar.length, hiz: ATIM_HIZ[state], r:+(frame.Rpx||0).toFixed(1), gms:+(frame.gms||0).toFixed(2), tms:+(frame.tms||0).toFixed(2) });
 
 // Mikrofon seviyesi
 async function startMic(){

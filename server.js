@@ -431,13 +431,26 @@ app.post('/api/stt', express.raw({ type: ['audio/*', 'application/octet-stream']
   try {
     fs.writeFileSync(giris, veri);
     // 16k mono + ses normalizasyonu (mikrofon kazancı düşükse model boğulmasın)
-    await execFileP('ffmpeg', ['-y', '-i', giris,
+    /* Düşük frekans gümlemesini kes (Kaptan 19.11 ölçümü: kaydın ilk 1,2 sn'sinde enerji
+       <200 Hz'de toplanıyor, konuşma bandı 11 dB altta kalıyor → kelimeler yutuluyor).
+       highpass konuşma temelini korur (Kaptan F0 ~82-115 Hz), altındaki uğultuyu atar. */
+    await execFileP('ffmpeg', ['-y', '-ss', '0.15', '-i', giris,
       '-ar', '16000', '-ac', '1',
-      '-af', 'dynaudnorm=f=180:g=12:p=0.92,loudnorm=I=-16:TP=-2:LRA=11',
+      '-af', 'highpass=f=75,loudnorm=I=-18:TP=-2:LRA=11',
       '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
+    /* TANI: son sesi sakla (üzerine yazılır) — kalite sorununu ölçmek için */
+    let seviye = null;
+    try {
+      fs.copyFileSync(giris, path.join(SES_TMP, 'stt-son.bin'));
+      fs.copyFileSync(wav, path.join(SES_TMP, 'stt-son.wav'));
+      const v = await execFileP('ffmpeg', ['-hide_banner', '-i', wav, '-af', 'volumedetect', '-f', 'null', '-'], { timeout: 20000 });
+      const m1 = /mean_volume:\s*(-?[\d.]+) dB/.exec(v.stderr || '');
+      const m2 = /max_volume:\s*(-?[\d.]+) dB/.exec(v.stderr || '');
+      if (m1 || m2) seviye = { ort: m1 ? Number(m1[1]) : null, tepe: m2 ? Number(m2[1]) : null };
+    } catch { /* tanı bilgisi opsiyonel */ }
     const d = await sttCoz(wav);
     if (d.hata) return res.status(500).json(d);
-    res.json({ ...d, ms: Date.now() - basla, bayt: veri.length });
+    res.json({ ...d, ms: Date.now() - basla, bayt: veri.length, seviye });
   } catch (e) {
     res.status(500).json({ hata: String((e && e.message) || e).slice(0, 240) });
   } finally {

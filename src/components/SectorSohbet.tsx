@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Send, Loader2, AlertTriangle, Mic, Square, Volume2, Archive, X, RefreshCw, Plus, MessageSquare,
+  Maximize2, Minimize2,
 } from 'lucide-react';
 import { UCLAR } from '../config';
 
@@ -19,12 +20,24 @@ const tarih = (iso: string | null) => {
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
+/* SOHBET KALICILIĞI (Kaptan 19.11): sektör değişince bileşen sökülüyor, mesajlar uçuyordu.
+   Konuşma tarayıcıda saklanır; sektöre dönünce kaldığı yerden devam eder. */
+const SOHBET_ANAHTAR = 'theia-sohbet-v1';
+type SohbetKaydi = { oturumId: string | null; mesajlar: Mesaj[] };
+function sohbetOku(): SohbetKaydi {
+  try {
+    const d = JSON.parse(localStorage.getItem(SOHBET_ANAHTAR) || 'null');
+    if (d && Array.isArray(d.mesajlar)) return { oturumId: d.oturumId ?? null, mesajlar: d.mesajlar };
+  } catch { /* bozuk kayıt: boş başla */ }
+  return { oturumId: null, mesajlar: [] };
+}
+
 export const SectorSohbet: React.FC = () => {
   const [oturumlar, setOturumlar] = useState<OturumOzet[]>([]);
   const [arsivHata, setArsivHata] = useState<string | null>(null);
   const [arsivAcik, setArsivAcik] = useState(false);
-  const [oturumId, setOturumId] = useState<string | null>(null);
-  const [mesajlar, setMesajlar] = useState<Mesaj[]>([]);
+  const [oturumId, setOturumId] = useState<string | null>(() => sohbetOku().oturumId);
+  const [mesajlar, setMesajlar] = useState<Mesaj[]>(() => sohbetOku().mesajlar);
   const [girdi, setGirdi] = useState('');
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
@@ -39,6 +52,11 @@ export const SectorSohbet: React.FC = () => {
   const parcaRef = useRef<Blob[]>([]);
   const bekliyorRef = useRef(false);
   const girdiRef = useRef<HTMLInputElement>(null);
+  const kapRef = useRef<HTMLDivElement>(null);
+  const sesCtxRef = useRef<AudioContext | null>(null);
+  const seviyeRef = useRef<number>(0);
+  const [tamEkran, setTamEkran] = useState(false);
+  const [acikMetin, setAcikMetin] = useState(false);   // mesajın tamamı: tıkla-aç (Kaptan 19.11)
 
   const orbGonder = (veri: { state?: string; level?: number | null }) => {
     orbRef.current?.contentWindow?.postMessage(veri, '*');
@@ -108,6 +126,13 @@ export const SectorSohbet: React.FC = () => {
   };
   useEffect(() => { arsivYukle(); }, []);
 
+  /* her değişimde sakla — sektör değişse de konuşma yaşasın (Kaptan 19.11) */
+  useEffect(() => {
+    try {
+      localStorage.setItem(SOHBET_ANAHTAR, JSON.stringify({ oturumId, mesajlar: mesajlar.slice(-80) }));
+    } catch { /* kota dolu: yok say */ }
+  }, [oturumId, mesajlar]);
+
   const oturumAc = async (id: string) => {
     setOturumId(id); setHata(null); setMesajlar([]); setArsivAcik(false);
     try {
@@ -126,6 +151,8 @@ export const SectorSohbet: React.FC = () => {
     bekliyorRef.current = true;
     setMesajlar((m) => [...m, { rol: 'user', metin }]);
     setBekliyor(true); setHata(null);
+    /* düşünme modu: cevap gelene kadar amber atımlar (Kaptan 19.11) */
+    orbGonder({ state: 'thinking', level: null });
     try {
       const r = await fetch(`${UCLAR.web}/api/sohbet`, {
         method: 'POST',
@@ -142,6 +169,7 @@ export const SectorSohbet: React.FC = () => {
       arsivYukle();
     } catch (e: any) {
       setHata(`Cevap gelmedi: ${e?.message || e}`);
+      orbGonder({ state: 'idle', level: null });
     } finally {
       bekliyorRef.current = false;
       setBekliyor(false);
@@ -155,11 +183,44 @@ export const SectorSohbet: React.FC = () => {
     if (kayit) return;
     setHata(null);
     try {
-      const st = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(st, { mimeType: 'audio/webm;codecs=opus' });
+      /* Mikrofon: tek kanal, gürültü bastırma + otomatik kazanç AÇIK, 64 kbps (Kaptan 19.11) */
+      const st = await navigator.mediaDevices.getUserMedia({
+        /* autoGainControl KAPALI (Kaptan 19.11 ölçümü: açıkken ses 0 dB'ye dayanıp kırpılıyor,
+           örneklerin %1,4'ü bozuk → kelimeler anlaşılmaz oluyor). Kazanç ayarını sunucudaki
+           dynaudnorm/loudnorm yapıyor. */
+        audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true,
+                 autoGainControl: false, sampleRate: 48000 },
+      });
+
+      /* (1) Mikrofon otursun — açılıştaki donanım/AGC rampası kayda girmesin */
+      await new Promise((r) => setTimeout(r, 500));
+
+      /* (2) Canlı seviye hattı ÖNCE kurulur ve oturur. Ölçüm (Kaptan 19.11, kayıt 22:27):
+             dosyanın ilk 0,5 sn'si -9,8 dB'lik bir gümlemeyle açılıyor; konuşma -13 dB.
+             Yani gümleme konuşmadan 3 dB daha yüksek ve ilk kelimeleri yutuyor. */
+      /* SES HATTI — sade (Kaptan 19.11): tarayıcıda kazanç/sınırlayıcı denendi, ÖLÇÜM:
+         seviye düzeldi (kırpılma 7.844 → 151 örnek) ama kelimeler daha çok bozuldu; hızlı
+         kazanç değişimi konuşmayı module ediyor. En temiz sonuç (22:27 kaydı) HAM mikrofonla
+         alındı: seviye ayarını sunucu yapıyor, burada yalnız küre için seviye ölçülüyor. */
+      let an: AnalyserNode | null = null;
+      const kayitAkisi: MediaStream = st;
+      try {
+        const ac = new AudioContext();
+        sesCtxRef.current = ac;
+        an = ac.createAnalyser();
+        an.fftSize = 512;
+        ac.createMediaStreamSource(st).connect(an);
+      } catch { /* analiz kurulamazsa ses yine kaydedilir */ }
+      await new Promise((r) => setTimeout(r, 250));
+
+      /* (3) Kayıt başlar — sesli "tık" YOK: hoparlörden çıkıp mikrofona giriyordu */
+      const mr = new MediaRecorder(kayitAkisi, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 });
       parcaRef.current = [];
       mr.ondataavailable = (e) => { if (e.data.size) parcaRef.current.push(e.data); };
       mr.onstop = async () => {
+        if (seviyeRef.current) { cancelAnimationFrame(seviyeRef.current); seviyeRef.current = 0; }
+        try { await sesCtxRef.current?.close(); } catch { /* yok say */ }
+        sesCtxRef.current = null;
         st.getTracks().forEach((t) => t.stop());
         setKayit(false);
         orbGonder({ state: 'idle', level: null });
@@ -186,7 +247,25 @@ export const SectorSohbet: React.FC = () => {
       mr.start();
       mrRef.current = mr;
       setKayit(true);
-      orbGonder({ state: 'listening', level: 0.30 });
+
+      /* (4) küre mikrofon sesiyle genleşsin — görselleştirici gibi */
+      if (an) {
+        const analiz = an;
+        const ac = sesCtxRef.current!;
+        const buf = new Uint8Array(analiz.fftSize);
+        const dongu = () => {
+          if (!mrRef.current || mrRef.current.state === 'inactive') return;
+          analiz.getByteTimeDomainData(buf);
+          let s2 = 0;
+          for (let i = 0; i < buf.length; i++) { const x = (buf[i] - 128) / 128; s2 += x * x; }
+          const rms = Math.sqrt(s2 / buf.length);
+          orbGonder({ state: 'listening', level: Math.min(1, rms * 6) });
+          seviyeRef.current = requestAnimationFrame(dongu);
+        };
+        dongu();
+      } else {
+        orbGonder({ state: 'listening', level: 0.30 });
+      }
     } catch (e: any) {
       setHata(`Mikrofon açılamadı: ${e?.message || e}`);
       setKayit(false);
@@ -195,10 +274,23 @@ export const SectorSohbet: React.FC = () => {
 
   const kayitBitir = () => { if (kayit) { try { mrRef.current?.stop(); } catch { /* yok say */ } } };
 
-  const sonUc = mesajlar.slice(-3);
+  /* tam ekran — haritadaki gibi (Kaptan 19.11) */
+  const tamEkranDegistir = async () => {
+    try {
+      if (!document.fullscreenElement) { await kapRef.current?.requestFullscreen(); }
+      else { await document.exitFullscreen(); }
+    } catch { /* desteklenmiyorsa sessiz */ }
+  };
+  useEffect(() => {
+    const f = () => setTamEkran(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', f);
+    return () => document.removeEventListener('fullscreenchange', f);
+  }, []);
+
+  const goster = acikMetin ? mesajlar.slice(-40) : mesajlar.slice(-2);
 
   return (
-    <div className="relative h-[calc(100vh-230px)] min-h-[430px] rounded-xl overflow-hidden border border-white/[0.07] bg-black/50">
+    <div ref={kapRef} className="relative h-[calc(100vh-190px)] min-h-[520px] rounded-xl overflow-hidden border border-white/[0.07] bg-black/50">
       {/* ORB — ekranın sahibi */}
       <iframe
         ref={orbRef}
@@ -206,6 +298,15 @@ export const SectorSohbet: React.FC = () => {
         title="Theia Orb"
         className="absolute inset-0 w-full h-full border-0"
       />
+
+      {/* tam ekran — haritadaki gibi */}
+      <button
+        onClick={tamEkranDegistir}
+        title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'}
+        className="absolute right-12 top-3 z-20 rounded-lg border border-white/10 bg-black/30 backdrop-blur-md p-2 text-white/35 hover:text-white/80 transition-colors"
+      >
+        {tamEkran ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+      </button>
 
       {/* geçmiş ikonu — sağ üst, sönük */}
       <button
@@ -242,19 +343,23 @@ export const SectorSohbet: React.FC = () => {
       )}
 
       {/* YARI ŞEFFAF METİN ŞERİDİ — ekrandaki tek yazı alanı */}
-      <div className="absolute inset-x-0 bottom-0 z-10 p-3">
-        <div className="mx-auto max-w-[880px] rounded-2xl border border-white/[0.09] bg-black/[0.28] backdrop-blur-md px-4 py-2.5">
-          {sonUc.length > 0 && (
-            <div className="mb-1.5 space-y-0.5 max-h-[68px] overflow-y-auto">
-              {sonUc.map((m, i) => {
-                const gercekIdx = mesajlar.length - sonUc.length + i;
+      <div className="absolute inset-x-0 bottom-0 z-10 p-2 pointer-events-none">
+        <div className="mx-auto max-w-[520px] rounded-2xl border border-white/[0.09] bg-black/[0.30] backdrop-blur-md px-3.5 py-1.5 pointer-events-auto">
+          {goster.length > 0 && (
+            <div
+              onClick={() => setAcikMetin((v) => !v)}
+              title={acikMetin ? 'Daralt' : 'Tamamını gör'}
+              className={`mb-1 space-y-0.5 overflow-y-auto cursor-pointer ${acikMetin ? 'max-h-[40vh]' : 'max-h-[36px]'}`}
+            >
+              {goster.map((m, i) => {
+                const gercekIdx = mesajlar.length - goster.length + i;
                 return (
                   <div key={gercekIdx} className="flex items-baseline gap-1.5 text-[11px] leading-snug">
                     <span className="text-[8.5px] tracking-wider text-white/20 shrink-0 w-9">
                       {m.rol === 'user' ? 'SEN' : 'THEIA'}
                     </span>
-                    <span className={`${m.rol === 'user' ? 'text-[#A99BFF]/75' : 'text-white/60'} break-words`}>
-                      {m.metin.length > 190 ? m.metin.slice(0, 190) + '...' : m.metin}
+                    <span className={`${m.rol === 'user' ? 'text-[#A99BFF]/75' : 'text-white/60'} break-words whitespace-pre-wrap ${acikMetin ? '' : 'line-clamp-1'}`}>
+                      {m.metin}
                     </span>
                     {m.rol === 'assistant' && m.metin.trim().length > 0 && (
                       <button

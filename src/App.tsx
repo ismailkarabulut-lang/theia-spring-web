@@ -351,6 +351,8 @@ export default function App() {
             <iframe
               src="/harita3d.html"
               title="Theia 3D Sistem Şeması"
+              allow="fullscreen"
+              allowFullScreen
               className="w-full h-[calc(100vh-190px)] min-h-[520px] block"
             />
           </div>
