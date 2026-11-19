@@ -1329,7 +1329,7 @@ function sigdir() {
      Panel kapalıyken (ve dar ekranda gizliyken) eski davranış aynen korunur. */
   const gEl = document.getElementById('gorev');
   const gAcik = gEl && getComputedStyle(gEl).display !== 'none' && !gEl.classList.contains('kapali');
-  const sol = gAcik ? Math.max(PAD, Math.round(gEl.getBoundingClientRect().right) + 12) : PAD;
+  const sol = gAcik ? Math.max(PAD, Math.round(gEl.getBoundingClientRect().right) + 68) : PAD;
   const sag = innerWidth - PAD, ust = UST, alt = innerHeight - ALT;
   const v = new THREE.Vector3();
 
