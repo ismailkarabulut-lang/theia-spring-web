@@ -375,29 +375,32 @@ nodes:[
 links:[
  // 1) KAPTAN → iki ana kaynak
  ['kaptan','desk','dokunma · ekran'],['kaptan','redmi','dokunma · ses'],
- // 2) masaüstü kırılımı: uygulama · uçbirim · çekirdek · iletişim
- ['desk','kokpit','uygulama'],['desk','term','uçbirim'],['desk','gw','systemd user'],
- ['desk','mail','uzun cevap',1],['desk','tg','masaüstü istemcisi'],
- // 3) telefon kırılımı
+ // 2) masaüstü kolu: uygulama · uçbirim · çekirdek · köprü · zamanlayıcı · iletişim
+ ['desk','kokpit','uygulama'],['desk','term','uçbirim'],['desk','gw','çekirdek · systemd'],
+ ['desk','tail','tailscale serve'],['desk','timer','8 zamanlayıcı'],
+ ['desk','mail','uzun cevap',1],['desk','map','kod haritası',1],['desk','tg','masaüstü istemcisi'],
+ // 3) telefon kolu
  ['redmi','spring','çalıştırır'],['redmi','tg','telefon istemcisi'],
  // 4) ORTAK: telegram → çekirdek
  ['tg','gw','bot update'],
- // 5) kokpit neyi okur
- ['kokpit','nabiz','/data · :8777'],['kokpit','pano','projects · :8780'],['kokpit','sdb','/api/oturumlar'],
- // 6) telefon içi: spring → ekran → viewmodel → kalıcılık
- ['spring','ui','Compose girişi'],['ui','vm','viewModel()'],['vm','sse','akış'],['vm','pk','loadPersona',1],
- ['vm','room','kalıcı yaz'],['room','vm','geçmiş yükle',1],['vm','tts','OKU'],
- // 7) telefondan çekirdeğe giden yol
- ['sse','tail','HTTPS'],['pk','tail','store:false',1],['tail','api','serve → 8642'],['api','gw','istek'],
- // 8) çekirdek
- ['gw','ds','model çağrısı'],['ds','gw','token akışı',1],
- ['gw','hm','sistem prompt'],['gw','sdb','oturum kaydı'],['gw','skills','araç/prosedür',1],
+ // 5) köprü: tailscale → API → çekirdek
+ ['tail','api','serve → 8642'],['api','gw','istek'],
+ // 6) çekirdek neyi kullanır
+ ['gw','sdb','oturum kaydı'],['gw','ds','model çağrısı'],['ds','gw','token akışı',1],
+ ['gw','hm','sistem prompt'],['gw','skills','araç/prosedür',1],
+ ['gw','team','vizyon',1],['gw','radar','prototip',1],
+ // 7) kokpit neyi okur
+ ['kokpit','nabiz','/data · :8777'],['kokpit','pano','projects · :8780'],
+ // 8) telefon içi: spring → ekran → viewmodel → kalıcılık
+ ['spring','ui','Compose girişi'],['ui','vm','viewModel()'],['vm','room','kalıcı yaz'],
+ ['vm','pk','loadPersona',1],['vm','sse','akış'],['vm','tts','OKU'],
+ ['room','vm','geçmiş yükle',1],['sse','tail','HTTPS',1],
  // 9) ölçüm katmanı
- ['timer','bt','run'],['bt','sdb','salt okunur'],['bt','pdb','snapshot yaz'],['bt','panel','çıktı'],
- ['sdb','arsiv','dışa aktarım'],['spring','nabiz','/pulse · 8443'],['map','spring','kodu okur'],
+ ['timer','bt','run'],['bt','pdb','snapshot yaz'],['bt','panel','çıktı'],['bt','sdb','salt okunur',1],
+ ['sdb','arsiv','dışa aktarım'],['spring','nabiz','/pulse · 8443'],['pano','tdil','pano dili',1],
  // 10) ufuk
- ['bt','mercek','temel olur',1],['pdb','mercek','veri',1],['spring','saha','çevrimdışı',1],['pano','tdil','pano dili',1],
- // 11) bilinen eksik
+ ['bt','mercek','temel olur',1],['pdb','mercek','veri',1],['spring','saha','çevrimdışı',1],
+ // 11) bilinen eksik (ağaca girmez, kesikli çizilir)
  ['room','sdb','sohbet senkronu · YOK',1]]
 };
 
@@ -509,7 +512,80 @@ function sapma(metin) {
   return ((h >>> 0) % 10000) / 10000;   // 0..1
 }
 
+/* ═══ YERLEŞİM ═══
+   AGAC = true  → Kaptan'ın istediği ağaç: kök KAPTAN, altında iki ana kol
+                  (masaüstü · telefon), her dal kendi çocuklarını ortalar.
+   AGAC = false → eski yatay sütun düzeni (katman = sütun).
+   Ebeveynlik "bağlar listesinde İLK gelen" kuralıyla kurulur; kesikli bağlar
+   (bilinen eksik) ağaca girmez, çapraz bağ olarak yalnız çizilir. */
+const AGAC = true;
+const AGAC_DY = 11.5;   // seviyeler arası dikey mesafe
+const AGAC_DX = 5.8;    // yapraklar arası yatay aralık
+
+function agacYerlesim() {
+  const ebeveyn = {};
+  D.links.forEach(l => {
+    if (l[0] === l[1] || /YOK/.test(String(l[2] || ''))) return;
+    if (!ebeveyn[l[1]]) ebeveyn[l[1]] = l[0];
+  });
+  const KOK = 'kaptan';
+  ebeveyn[KOK] = null;
+  const cocuk = {};
+  D.nodes.forEach(n => { cocuk[n.id] = []; });
+  Object.keys(ebeveyn).forEach(c => {
+    const p = ebeveyn[c];
+    if (cocuk[p] && c !== KOK) cocuk[p].push(c);
+  });
+
+  const seviye = { [KOK]: 0 };
+  const gezen = new Set([KOK]);
+  const dol = id => {
+    (cocuk[id] || []).forEach(c => {
+      if (gezen.has(c)) return;            // döngü koruması (vm↔room, gw↔ds)
+      gezen.add(c); seviye[c] = (seviye[id] || 0) + 1; dol(c);
+    });
+  };
+  dol(KOK);
+
+  // ulaşılamayanlar (team, radar, map gibi kaynağa bağlı olmayanlar) en alta
+  const disarida = D.nodes.map(n => n.id).filter(id => seviye[id] === undefined);
+  const enAlt = Math.max(0, ...Object.values(seviye)) + 1;
+  disarida.forEach(id => { seviye[id] = enAlt; });
+
+  // yaprak sırası soldan sağa; ebeveyn çocuklarının ortasına
+  let imlec = 0;
+  const xler = {};
+  const sirala = id => {
+    const c = (cocuk[id] || []).filter(x => seviye[x] === seviye[id] + 1);
+    if (!c.length) { xler[id] = imlec++ * AGAC_DX; return xler[id]; }
+    const xs = c.map(sirala);
+    xler[id] = (Math.min(...xs) + Math.max(...xs)) / 2;
+    return xler[id];
+  };
+  sirala(KOK);
+  disarida.forEach(id => { xler[id] = imlec++ * AGAC_DX; });
+
+  const xDeger = Object.values(xler);
+  const orta = (Math.max(...xDeger) + Math.min(...xDeger)) / 2;
+  const derinlik = Math.max(0, ...Object.values(seviye));
+
+  pos = {};
+  Object.keys(xler).forEach(id => {
+    const sx = sapma(id) - 0.5;
+    const k = KONUM[id];                   // elle taşınmış konum varsa o kazanır
+    pos[id] = k
+      ? new THREE.Vector3(k[0], k[1], k[2])
+      : new THREE.Vector3(
+          xler[id] - orta + sx * 0.9,
+          (derinlik / 2 - seviye[id]) * AGAC_DY + sx * 0.5,
+          (sapma(id + 'z') - 0.5) * 2.2
+        );
+  });
+  window.__agac = { kok: KOK, seviye, disarida };
+}
+
 function layout() {
+  if (AGAC) return agacYerlesim();
   pos = {};
   D.layers.forEach((L, i) => {
     const ns = D.nodes.filter(x => x.layer === L.id);
@@ -552,7 +628,7 @@ function build() {
     const mat = new THREE.MeshBasicMaterial({
       color: L.color,
       transparent: true,
-      opacity: hidden[L.id] ? 0 : 0.085,   // %50 daha sönük/şeffaf
+      opacity: (AGAC || hidden[L.id]) ? 0 : 0.085,   // %50 daha sönük/şeffaf
       side: THREE.DoubleSide
     });
     const m = new THREE.Mesh(g, mat);
@@ -566,7 +642,7 @@ function build() {
       new THREE.MeshBasicMaterial({
         color: L.color,
         transparent: true,
-        opacity: hidden[L.id] ? 0 : 0.018,   // %50 daha sönük/şeffaf
+        opacity: (AGAC || hidden[L.id]) ? 0 : 0.018,   // %50 daha sönük/şeffaf
         side: THREE.DoubleSide
       })
     );
