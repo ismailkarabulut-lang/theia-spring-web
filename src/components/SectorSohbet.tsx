@@ -7,7 +7,7 @@ import { UCLAR } from '../config';
 
 /**
  * SOHBET — "sesli varlık" ekranı
- * Tasarım kuralı (Kaptan): ekran orb'a ait. Yazı/bölüm kalabalığı yok.
+ * Tasarım kuralı (Patron): ekran orb'a ait. Yazı/bölüm kalabalığı yok.
  * Tek istisna: altta YARI ŞEFFAF metin şeridi — döküm buraya düşer, düzeltme buradan yapılır.
  * Geçmiş varsayılan KAPALI; sağ üstteki ikonla açılır.
  */
@@ -20,7 +20,7 @@ const tarih = (iso: string | null) => {
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-/* SOHBET KALICILIĞI (Kaptan 19.11): sektör değişince bileşen sökülüyor, mesajlar uçuyordu.
+/* SOHBET KALICILIĞI (Patron 19.11): sektör değişince bileşen sökülüyor, mesajlar uçuyordu.
    Konuşma tarayıcıda saklanır; sektöre dönünce kaldığı yerden devam eder. */
 const SOHBET_ANAHTAR = 'theia-sohbet-v1';
 type SohbetKaydi = { oturumId: string | null; mesajlar: Mesaj[] };
@@ -56,7 +56,7 @@ export const SectorSohbet: React.FC = () => {
   const sesCtxRef = useRef<AudioContext | null>(null);
   const seviyeRef = useRef<number>(0);
   const [tamEkran, setTamEkran] = useState(false);
-  const [acikMetin, setAcikMetin] = useState(false);   // mesajın tamamı: tıkla-aç (Kaptan 19.11)
+  const [acikMetin, setAcikMetin] = useState(false);   // mesajın tamamı: tıkla-aç (Patron 19.11)
 
   const orbGonder = (veri: { state?: string; level?: number | null }) => {
     orbRef.current?.contentWindow?.postMessage(veri, '*');
@@ -126,7 +126,7 @@ export const SectorSohbet: React.FC = () => {
   };
   useEffect(() => { arsivYukle(); }, []);
 
-  /* her değişimde sakla — sektör değişse de konuşma yaşasın (Kaptan 19.11) */
+  /* her değişimde sakla — sektör değişse de konuşma yaşasın (Patron 19.11) */
   useEffect(() => {
     try {
       localStorage.setItem(SOHBET_ANAHTAR, JSON.stringify({ oturumId, mesajlar: mesajlar.slice(-80) }));
@@ -151,7 +151,7 @@ export const SectorSohbet: React.FC = () => {
     bekliyorRef.current = true;
     setMesajlar((m) => [...m, { rol: 'user', metin }]);
     setBekliyor(true); setHata(null);
-    /* düşünme modu: cevap gelene kadar amber atımlar (Kaptan 19.11) */
+    /* düşünme modu: cevap gelene kadar amber atımlar (Patron 19.11) */
     orbGonder({ state: 'thinking', level: null });
     try {
       const r = await fetch(`${UCLAR.web}/api/sohbet`, {
@@ -183,9 +183,9 @@ export const SectorSohbet: React.FC = () => {
     if (kayit) return;
     setHata(null);
     try {
-      /* Mikrofon: tek kanal, gürültü bastırma + otomatik kazanç AÇIK, 64 kbps (Kaptan 19.11) */
+      /* Mikrofon: tek kanal, gürültü bastırma + otomatik kazanç AÇIK, 64 kbps (Patron 19.11) */
       const st = await navigator.mediaDevices.getUserMedia({
-        /* autoGainControl KAPALI (Kaptan 19.11 ölçümü: açıkken ses 0 dB'ye dayanıp kırpılıyor,
+        /* autoGainControl KAPALI (Patron 19.11 ölçümü: açıkken ses 0 dB'ye dayanıp kırpılıyor,
            örneklerin %1,4'ü bozuk → kelimeler anlaşılmaz oluyor). Kazanç ayarını sunucudaki
            dynaudnorm/loudnorm yapıyor. */
         /* Chromium kendi ses işleme katmanını 'goog*' anahtarlarıyla kapatır; sadece
@@ -203,10 +203,10 @@ export const SectorSohbet: React.FC = () => {
       /* (1) Mikrofon otursun — açılıştaki donanım/AGC rampası kayda girmesin */
       await new Promise((r) => setTimeout(r, 500));
 
-      /* (2) Canlı seviye hattı ÖNCE kurulur ve oturur. Ölçüm (Kaptan 19.11, kayıt 22:27):
+      /* (2) Canlı seviye hattı ÖNCE kurulur ve oturur. Ölçüm (Patron 19.11, kayıt 22:27):
              dosyanın ilk 0,5 sn'si -9,8 dB'lik bir gümlemeyle açılıyor; konuşma -13 dB.
              Yani gümleme konuşmadan 3 dB daha yüksek ve ilk kelimeleri yutuyor. */
-      /* SES HATTI — sade (Kaptan 19.11): tarayıcıda kazanç/sınırlayıcı denendi, ÖLÇÜM:
+      /* SES HATTI — sade (Patron 19.11): tarayıcıda kazanç/sınırlayıcı denendi, ÖLÇÜM:
          seviye düzeldi (kırpılma 7.844 → 151 örnek) ama kelimeler daha çok bozuldu; hızlı
          kazanç değişimi konuşmayı module ediyor. En temiz sonuç (22:27 kaydı) HAM mikrofonla
          alındı: seviye ayarını sunucu yapıyor, burada yalnız küre için seviye ölçülüyor. */
@@ -244,7 +244,7 @@ export const SectorSohbet: React.FC = () => {
           const metin = String(d.metin || '').trim();
           setBekliyor(false);
           if (!metin) { setHata('Ses anlaşılamadı — tekrar dene.'); return; }
-          /* Metin ÖNCE görünsün: Kaptan okuyup düzeltebilir, sonra kendisi gönderir */
+          /* Metin ÖNCE görünsün: Patron okuyup düzeltebilir, sonra kendisi gönderir */
           setGirdi(metin);
           setTimeout(() => girdiRef.current?.focus(), 40);
         } catch (e: any) {
@@ -282,7 +282,7 @@ export const SectorSohbet: React.FC = () => {
 
   const kayitBitir = () => { if (kayit) { try { mrRef.current?.stop(); } catch { /* yok say */ } } };
 
-  /* tam ekran — haritadaki gibi (Kaptan 19.11) */
+  /* tam ekran — haritadaki gibi (Patron 19.11) */
   const tamEkranDegistir = async () => {
     try {
       if (!document.fullscreenElement) { await kapRef.current?.requestFullscreen(); }

@@ -23,7 +23,7 @@ function mikrofonKazanciniSabitle() {
     () => { /* araç yoksa sessiz geç */ });
 }
 
-// Yazılabilir veri klasörü TEK olmalı (Kaptan 19.11): systemd servisi `theia-web` konumları
+// Yazılabilir veri klasörü TEK olmalı (Patron 19.11): systemd servisi `theia-web` konumları
 // proje içindeki data/ klasörüne yazıyor (server.js: VERI_DIR = THEIA_DATA_DIR || KOK/data).
 // Uygulama ayrı bir klasör (userData) kullanırsa aynı harita iki yerde tutulur; elle taşınan
 // konumlar bir açılışta görünür, diğerinde kaybolur. Paketlenmiş (asar) kurulumda proje içi
@@ -94,13 +94,13 @@ function pencereAc() {
     return { action: 'deny' };
   });
 
-  /* Mikrofon kazancını HER açılışta sabitle (Kaptan 19.11): dahili mikrofonun analog
+  /* Mikrofon kazancını HER açılışta sabitle (Patron 19.11): dahili mikrofonun analog
      kazancı %100'deyken ses karta girerken doyuyor; PulseAudio/ALSA bir noktada %100'e
      dönebiliyor (ölçüldü: 23:42 kaydı kırpılmış). Pencere açılmadan önce ayarla. */
   mikrofonKazanciniSabitle();
   pencereRef.loadURL(ADRES);
 
-  /* Kara ekran koruması (Kaptan 19.11): sayfa bir kez yüklenemezse pencere boş kalıyordu.
+  /* Kara ekran koruması (Patron 19.11): sayfa bir kez yüklenemezse pencere boş kalıyordu.
      Yükleme hatasında 2 sn sonra yeniden dene (en çok 5 kez). */
   let yenidenDeneme = 0;
   pencereRef.webContents.on('did-fail-load', (_e, kod, aciklama, adres, anaCerceve) => {
@@ -112,7 +112,7 @@ function pencereAc() {
   pencereRef.webContents.on('did-finish-load', () => { yenidenDeneme = 0; });
 }
 
-/* TEK ÖRNEK KİLİDİ (Kaptan 19.11): ikinci kez tıklanınca siyah pencere açılıyordu.
+/* TEK ÖRNEK KİLİDİ (Patron 19.11): ikinci kez tıklanınca siyah pencere açılıyordu.
    Artık ikinci çağrı yeni pencere açmaz, var olanı öne getirir. */
 const tekKilit = app.requestSingleInstanceLock();
 if (!tekKilit) {

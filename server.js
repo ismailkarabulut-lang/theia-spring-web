@@ -354,7 +354,7 @@ app.get('/api/olaylar', async (_req, res) => {
 });
 
 // ---- /api/tts — melez ses hattı (ses-yonlendir.py) ----
-// Kural tek yerde: 200-1000 karakter -> ElevenLabs (Kaptan'ın sesi), dışı -> Emel.
+// Kural tek yerde: 200-1000 karakter -> ElevenLabs (Patron'un sesi), dışı -> Emel.
 // Aylık tavan ve hata düşüşü de script'in içinde; burada yalnız köprü var.
 const SES_SCRIPT = path.join(process.env.HOME || '/home/ismail', '.hermes', 'scripts', 'ses-yonlendir.py');
 const SES_TMP = path.join(process.env.HOME || '/home/ismail', '.hermes', 'cache', 'scratch');
@@ -431,9 +431,9 @@ app.post('/api/stt', express.raw({ type: ['audio/*', 'application/octet-stream']
   try {
     fs.writeFileSync(giris, veri);
     // 16k mono + ses normalizasyonu (mikrofon kazancı düşükse model boğulmasın)
-    /* Düşük frekans gümlemesini kes (Kaptan 19.11 ölçümü: kaydın ilk 1,2 sn'sinde enerji
+    /* Düşük frekans gümlemesini kes (Patron 19.11 ölçümü: kaydın ilk 1,2 sn'sinde enerji
        <200 Hz'de toplanıyor, konuşma bandı 11 dB altta kalıyor → kelimeler yutuluyor).
-       highpass konuşma temelini korur (Kaptan F0 ~82-115 Hz), altındaki uğultuyu atar. */
+       highpass konuşma temelini korur (Patron F0 ~82-115 Hz), altındaki uğultuyu atar. */
     await execFileP('ffmpeg', ['-y', '-ss', '0.15', '-i', giris,
       '-ar', '16000', '-ac', '1',
       '-af', 'highpass=f=75,loudnorm=I=-18:TP=-2:LRA=11',

@@ -8,6 +8,7 @@ import { SectorCalibration } from './components/SectorCalibration';
 import { SectorKasa } from './components/SectorKasa';
 import { SectorKullanim } from './components/SectorKullanim';
 import { SectorPersona } from './components/SectorPersona';
+import { EkranKoruyucu } from './components/EkranKoruyucu';
 import { NabizKarti } from './components/NabizKarti';
 import {
   NodeData,
@@ -22,6 +23,8 @@ import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
 export default function App() {
   // Navigation sector
   const [activeSector, setActiveSector] = useState<SectorTab>('harita');
+  /* Ekran koruyucu: yalnız ⚡ ikonuna basınca açılır, süre/otomatik tetik YOK (Patron 21.11) */
+  const [koruyucuAcik, setKoruyucuAcik] = useState<boolean>(false);
 
   // Real-time live pulse toggle
   const [isLive, setIsLive] = useState<boolean>(true);
@@ -342,6 +345,10 @@ export default function App() {
           if (next) sound.playConfirm();
         }}
         alertCount={olayHata}
+        onEkranKoruyucu={() => {
+          if (soundEnabled) sound.playClick();
+          setKoruyucuAcik(true);
+        }}
       />
 
       {/* Main Mission Viewport */}
@@ -484,6 +491,8 @@ export default function App() {
           <span className="text-[#908DA9]">ÇEKİRDEK: {cekirdek} · DÜĞÜM: {aggregate.totalNodes}</span>
         </div>
       </footer>
+      {/* Ekran koruyucu kaplaması — tam ekran, ESC ile kapanır */}
+      {koruyucuAcik && <EkranKoruyucu onKapat={() => setKoruyucuAcik(false)} />}
     </div>
   );
 }

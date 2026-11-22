@@ -80,7 +80,7 @@ export const SectorPersona: React.FC = () => {
         <div className="flex items-center gap-2">
           <UserRound className="w-3.5 h-3.5 text-[#2DD4BF]" />
           <span className="font-mono text-[9px] font-extrabold tracking-[2px] text-[#7C6EF5] uppercase">
-            SEKTÖR 08 // PERSONA · KAPTAN PROFİLİ
+            SEKTÖR 08 // PERSONA · PATRON PROFİLİ
           </span>
         </div>
         <div className="flex items-center gap-3 font-mono text-[9.5px] text-[#48465B]">

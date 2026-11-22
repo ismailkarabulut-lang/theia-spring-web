@@ -98,13 +98,13 @@ html, body {
 }
 #top > * { pointer-events: auto; }
 
-/* ── TAM EKRAN (Kaptan 19.11): barlar yerine göre açılır, boşta kapanır ── */
+/* ── TAM EKRAN (Patron 19.11): barlar yerine göre açılır, boşta kapanır ── */
 #top, #leg { transition: opacity .28s ease, transform .28s ease; }
 body.tam #top.gizli { opacity: 0; transform: translateY(-14px); pointer-events: none; }
 body.tam #leg.gizli { opacity: 0; transform: translateY(14px); pointer-events: none; }
 #bTam { font-size: 15px; padding: 6px 10px; line-height: 1; }
 
-/* ── CANLI ŞERİT (Kaptan 19.11): veri her 20 sn tazelenir, düşerse sarıya döner ── */
+/* ── CANLI ŞERİT (Patron 19.11): veri her 20 sn tazelenir, düşerse sarıya döner ── */
 #canli { position: absolute; left: 12px; top: 56px; display: flex; align-items: center; gap: 7px;
   padding: 5px 10px; border-radius: 9px; background: rgba(4,2,14,.55); border: 1px solid rgba(255,255,255,.07);
   font-size: 10.5px; letter-spacing: .06em; color: rgba(255,255,255,.72);
@@ -311,7 +311,7 @@ button.on {
 /* ═══ VERİ ═══ */
 const DEFAULT = {
 layers:[
- {id:'user',name:'Kaptan',color:'#C77DFF'},
+ {id:'user',name:'PATRON',color:'#C77DFF'},
  {id:'face',name:'Cihaz',color:'#4FA8D5'},
  {id:'bridge',name:'Köprü',color:'#1D9E75'},
  {id:'core',name:'Çekirdek',color:'#7C6EF5'},
@@ -319,7 +319,7 @@ layers:[
  {id:'meas',name:'Ölçüm',color:'#E8B86D'},
  {id:'hor',name:'Vizyon',color:'#2DD4BF'}],
 nodes:[
- {id:'kaptan',label:'KAPTAN',mod:'niyet · yön · karar',layer:'user',st:'live',desc:'Sistemin tek kullanıcısı; kararı veren kişi.'},
+ {id:'kaptan',label:'PATRON',mod:'niyet · yön · karar',layer:'user',st:'live',desc:'Sistemin tek kullanıcısı; kararı veren kişi.'},
  {id:'redmi',label:'REDMI NOTE',mod:'Android cihaz',layer:'user',st:'live',desc:'Theia Spring’in çalıştığı telefon.'},
  {id:'tg',label:'TELEGRAM',mod:'bot arayüzü',layer:'user',st:'live',desc:'Aynı Theia’ya ikinci giriş yüzü.'},
  {id:'spring',label:'THEIA UYGULAMASI',mod:'Kotlin + Compose · 10 ekran',layer:'face',st:'live',desc:'Telefon uygulaması; portal/kokpit.'},
@@ -356,7 +356,7 @@ nodes:[
  {id:'radar',label:'MODEL RADARI',mod:'DEMO veri · OpenRouter fiyat',layer:'hor',st:'partial',desc:'Prototip v0.1; fiyat kaynağı OpenRouter, veri DEMO.'},
 ],
 links:[
- // 1) KAPTAN → iki ana kaynak
+ // 1) PATRON → iki ana kaynak (kimlik 'kaptan' olarak sabit: konum JSON'u kimliğe bağlı)
  ['kaptan','desk','dokunma · ekran'],['kaptan','redmi','dokunma · ses'],
  // 2) masaüstü kolu: uygulama · uçbirim · çekirdek · köprü · zamanlayıcı · iletişim
  ['desk','term','uçbirim'],['desk','gw','çekirdek · systemd'],
@@ -391,7 +391,7 @@ let D, sel = null, rot = false, flow = true;   // dönüş varsayılan kapalı: 
 try { D = JSON.parse(localStorage.getItem('theia3d-yatay-v6') || 'null'); } catch(e) {}
 if (!D || !D.nodes) D = JSON.parse(JSON.stringify(DEFAULT));
 /* 19.11.2026 · ölçümle düzeltme — tarayıcıda saklı eski harita (theia3d-yatay-v6) varsa
-   düzeltilen alanlar tazelenir; Kaptan'ın elle çizdiği öteki bağlara/düğümlere dokunulmaz.
+   düzeltilen alanlar tazelenir; Patron'un elle çizdiği öteki bağlara/düğümlere dokunulmaz.
    Kanıt: yön — telefon /pulse'u çeker (NabizBolumu.kt:78) · adres — tailscale serve → 127.0.0.1:8642
    düğümler — systemctl list-timers (8) · :8780 kapalı · electron süreci yok */
 if (D && Array.isArray(D.links)) D.links = D.links.map(l => {
@@ -460,7 +460,7 @@ R.toneMapping = THREE.ACESFilmicToneMapping;
 R.toneMappingExposure = 1.15;
 
 const S = new THREE.Scene();
-const Cam = new THREE.PerspectiveCamera(48, 1, 0.1, 700);   // 300 → 700: kısa/yanık pencerede daha geriye çekilmek gerekiyor (Kaptan 19.11)
+const Cam = new THREE.PerspectiveCamera(48, 1, 0.1, 700);   // 300 → 700: kısa/yanık pencerede daha geriye çekilmek gerekiyor (Patron 19.11)
 
 // Soft ambient + key light
 const amb = new THREE.AmbientLight(0x2a2040, 0.55);
@@ -538,14 +538,14 @@ function sapma(metin) {
 }
 
 /* ═══ YERLEŞİM ═══
-   AGAC = true  → Kaptan'ın istediği ağaç: kök KAPTAN, altında iki ana kol
+   AGAC = true  → Patron'un istediği ağaç: kök PATRON, altında iki ana kol
                   (masaüstü · telefon), her dal kendi çocuklarını ortalar.
    AGAC = false → eski yatay sütun düzeni (katman = sütun).
    Ebeveynlik "bağlar listesinde İLK gelen" kuralıyla kurulur; kesikli bağlar
    (bilinen eksik) ağaca girmez, çapraz bağ olarak yalnız çizilir. */
 const AGAC = true;
-const AGAC_DY = 16.0;   // seviyeler arası dikey mesafe (Kaptan 19.11: alan yukarı doğru genişlesin)
-const DY_OLCEK = 1.16;  // sahne dikey yayılması — elle taşınmış konumlar da bu oranda gerilir (Kaptan 19.11)
+const AGAC_DY = 16.0;   // seviyeler arası dikey mesafe (Patron 19.11: alan yukarı doğru genişlesin)
+const DY_OLCEK = 1.16;  // sahne dikey yayılması — elle taşınmış konumlar da bu oranda gerilir (Patron 19.11)
 const AGAC_DX = 5.8;    // yapraklar arası yatay aralık
 
 function agacYerlesim() {
@@ -647,7 +647,7 @@ function build() {
     const ns = D.nodes.filter(x => x.layer === L.id);
     const adim = adimOf(ns);
     // Halka yarıçapı sütun genişliğini AŞMAYACAK: komşu katmana taşarsa
-    // düğümler arasında görünmez dev diskler oluşuyor (Kaptan'ın "ölü katman"ı).
+    // düğümler arasında görünmez dev diskler oluşuyor (Patron'un "ölü katman"ı).
     const rHam = ns.length > 1 ? ((ns.length - 1) / 2) * adim + 2.6 : 2.0;
     const r = Math.min(rHam, KOL / 2 - 1.0);
     window.__halkaKirp = window.__halkaKirp || [];
@@ -687,7 +687,7 @@ function build() {
     if (hidden[x.layer]) return;
     const deg = D.links.filter(l => l[0] === x.id || l[1] === x.id).length;
     const buyut = x.st === 'plan' ? 1.60 : 1.28;           // gezegenler daha iri
-    const s = (0.42 + Math.min(deg, 9) * 0.062) * 3.00 * buyut;   // Kaptan 19.11: gezegenler belirgin olsun (1,40→3,00)
+    const s = (0.42 + Math.min(deg, 9) * 0.062) * 3.00 * buyut;   // Patron 19.11: gezegenler belirgin olsun (1,40→3,00)
     const c = col(x.layer);
     const rgb = hexToRgb(c);
 
@@ -789,7 +789,7 @@ function build() {
     G.add(ln);
     edges.push({ l, ln, mat });
 
-    // Akan tane: baş + 3 kuyruk noktası — yön gözle okunsun (Kaptan 19.11)
+    // Akan tane: baş + 3 kuyruk noktası — yön gözle okunsun (Patron 19.11)
     const TANE_R = 0.075;
     const bas = new THREE.Mesh(
       new THREE.SphereGeometry(TANE_R, 10, 8),
@@ -1262,7 +1262,7 @@ function frame() {
   meshes.forEach(m => {
     m.userData.pulse += dt * 1.8;
     const pulse = 1 + Math.sin(m.userData.pulse) * 0.035;
-    /* En küçük görünür boy garantisi: kamera geri çekilince gezegen yine okunur kalsın (Kaptan 19.11) */
+    /* En küçük görünür boy garantisi: kamera geri çekilince gezegen yine okunur kalsın (Patron 19.11) */
     const dK = Cam.position.distanceTo(m.position);
     const capK = 2 * Math.tan(Cam.fov * Math.PI / 360) * dK;
     const pxBirim = (2 * (m.userData.rCekirdek || 1)) / capK * innerHeight;   // ölçek 1 iken piksel çapı
@@ -1278,7 +1278,7 @@ function frame() {
     }
   });
 
-  // Flow particles — baş + kuyruk, en küçük 5,5 px (Kaptan 19.11)
+  // Flow particles — baş + kuyruk, en küçük 5,5 px (Patron 19.11)
   parts.forEach(q => {
     const visible = flow && (!sel || q.l[0] === sel || q.l[1] === sel);
     q.p.visible = visible;
@@ -1306,7 +1306,7 @@ function frame() {
   // Labels
   const w = innerWidth, h = innerHeight;
   const kutu = [];
-  /* Gezegen yarıçapı ekranda: etiket gezegenin ALTINA, dokunmadan oturur (Kaptan 19.11) */
+  /* Gezegen yarıçapı ekranda: etiket gezegenin ALTINA, dokunmadan oturur (Patron 19.11) */
   const yar = {};
   meshes.forEach(m => {
     const d = Cam.position.distanceTo(m.position);
@@ -1332,7 +1332,7 @@ function frame() {
     Math.abs(a.y - b.y) < Math.max(a.hh, b.hh) + 2;
 
   kutu.forEach(k => {
-    /* Etiket yerleşimi başlık şeridine ve gösterge şeridine girmesin (Kaptan 19.11):
+    /* Etiket yerleşimi başlık şeridine ve gösterge şeridine girmesin (Patron 19.11):
        eski kod yukarı iterken 2 px'e kadar izin veriyordu, üst sıra başlığın üstüne çıkıyordu. */
     const ustSinir = 58 + k.hh / 2;                 // başlık şeridinin hemen altı
     const altSinir = h - 78 - k.hh / 2;             // gösterge şeridinin üstü
@@ -1393,7 +1393,7 @@ async function canliTazele() {
   let ozet = null;                 // canlı şerit için son iyi nabız verisi
   try {
     // Promise.all DEĞİL: uçlardan biri kapalıysa diğerlerinin güncellemesi
-    // durmasın (pano kapalıyken sdb/nabiz de donuyordu — Kaptan'ın "akış doğru mu" bulgusu).
+    // durmasın (pano kapalıyken sdb/nabiz de donuyordu — Patron'un "akış doğru mu" bulgusu).
     const [dS, prS] = await Promise.allSettled([
       fetch(CANLI_URL.data, {cache:'no-store'}).then(r => r.json()),
       fetch(CANLI_URL.pano, {cache:'no-store'}).then(r => r.json())
@@ -1442,7 +1442,7 @@ function sigdir() {
   const box = new THREE.Box3().setFromPoints(p);
   sifir.copy(box.getCenter(new THREE.Vector3()));
 
-  const UST = 56, ALT = 96, PAD = 84;    // üst bar 50 px, alt gösterge 671 px — arada kalan alan haritaya (Kaptan 19.11)
+  const UST = 56, ALT = 96, PAD = 84;    // üst bar 50 px, alt gösterge 671 px — arada kalan alan haritaya (Patron 19.11)
   /* Görev kartı haritadan kaldırıldı (üst barda tek satır) — sol sınır simetrik kalır. */
   const sol = PAD;
   const sag = innerWidth - PAD, ust = UST, alt = innerHeight - ALT;
@@ -1487,7 +1487,7 @@ function sigdir() {
     rad = Math.min(600, iyi * 1.02);   // 19.11: buradaki 240 tavanı unutulmuştu — sığdırma 240'ta kırpılıyordu
   };
 
-  /* DİKEY ORTALAMA (Kaptan 19.11): etiketler düğümün altında kaldığı için içerik ~40 px
+  /* DİKEY ORTALAMA (Patron 19.11): etiketler düğümün altında kaldığı için içerik ~40 px
      aşağı kayıyor ve üstte boşluk kalıyor. Hedefi kaydır → içerik alanın ortasına oturur.
      Sığdır ↔ ortala iki tur: kaydırma sınırı taşırabilir, ikinci turda yeniden sığdırılır. */
   const dikOrtala = () => {
@@ -1538,7 +1538,7 @@ window.__dugum = () => meshes.map(m => {
   };
 });
 
-/* ═══ TAM EKRAN + KENDİLİĞİNDEN AÇILAN BARLAR (Kaptan 19.11) ═══
+/* ═══ TAM EKRAN + KENDİLİĞİNDEN AÇILAN BARLAR (Patron 19.11) ═══
    Tam ekranda üst bar ve alt gösterge gizli durur; fare üst/alt kenara yaklaşınca açılır,
    1,6 sn hareketsizlikte yeniden kapanır. Böylece harita bütün pencereyi kullanır. */
 const TAM_ESIK = 70;

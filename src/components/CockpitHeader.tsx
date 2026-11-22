@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StatusPill } from './StatusPill';
 import { formatTurkishNumber } from '../utils/telemetry';
-import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play, Globe, BookOpen, BarChart3, UserRound } from 'lucide-react';
+import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play, Globe, BookOpen, BarChart3, UserRound, Zap } from 'lucide-react';
 
 export type SectorTab = 'harita' | 'telemetry' | 'security' | 'terminal' | 'calibration' | 'kasa' | 'kullanim' | 'persona';
 
@@ -15,6 +15,8 @@ interface CockpitHeaderProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   alertCount: number;
+  /** Ekran koruyucuyu tam ekran açar (Patron 21.11) */
+  onEkranKoruyucu: () => void;
 }
 
 export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
@@ -27,6 +29,7 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
   soundEnabled,
   onToggleSound,
   alertCount,
+  onEkranKoruyucu,
 }) => {
   const [timeStr, setTimeStr] = useState<string>('');
   const [gorev, setGorev] = useState<{ acik: number; son: string; hata: boolean } | null>(null);
@@ -212,6 +215,18 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
           </div>
 
           <div className="h-4 w-px bg-white/10" />
+
+          {/* Ekran koruyucu — yalnız elle: süre yok, tam ekran, ESC çıkar (Patron 21.11) */}
+          <button
+            type="button"
+            onClick={onEkranKoruyucu}
+            aria-label="Ekran koruyucuyu aç"
+            title="Ekran koruyucu · tam ekran · ESC ile çık"
+            data-testid="ekran-koruyucu-dugme"
+            className="w-7 h-7 rounded-[8px] flex items-center justify-center border border-white/10 bg-white/[0.02] text-[#2DD4BF] hover:text-white hover:border-[#2DD4BF]/50 transition-colors"
+          >
+            <Zap className="w-3.5 h-3.5" />
+          </button>
 
           {/* Sound Synthesizer Toggle */}
           <button

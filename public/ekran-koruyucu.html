@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Theia Spring - Matrix Ekran Koruyucu</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+/* ============ AYARLAR (buradan oyna) ============ */
+const CFG = {
+  fps: 30,                       // sabit kare hizi
+  speedMul: 1.2,                 // genel hiz carpani (1.2 = %20 hizli)
+  extraCols: 0.3,                // ek sutun orani (0.3 = %30 fazla), yesil disi renkte
+  extraMix: { orange: 0.5, purple: 0.5 },  // ek sutunlarin renk dagilimi
+  breathPeriod: 25, breathAmp: 0.12,   // global "nefes": saniye, +-oran
+  windAmp: 0.30,                 // kolon hizi dalgalanma siddeti
+  vignette: 0.7,                 // kenar kararmasi (0-1)
+  parallax: 40,                  // fare ile kayma (px), katmana oranli
+  colors: { teal: '#19e6b4', orange: '#ff9f1c', purple: '#9b6bff' },
+  colorMix: { teal: 0.80, orange: 0.10, purple: 0.10 },   // kolon basina oran
+  layers: [
+    // uzak: kucuk, soluk, yavas, hafif blur, cok sayida
+    { pool: '夢水星雨影夜心月火山海空風雷光陰陽天地金木土川龍', size: 11, speed: 55,  alpha: 0.40, blur: 0.8, spacing: 1.1, par: 0.15, trail: [14, 30], mutate: 0.15 },
+    // orta: normal
+    { pool: 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン<>=+~*&%#@Δπ', size: 18, speed: 130, alpha: 0.85, blur: 0, spacing: 1.9, par: 0.5, trail: [10, 24], mutate: 0.35 },
+    // yakin: az, buyuk, hizli, guclu blur (bokeh)
+    { pool: 'ΔΩπΣΦΨλμξ∞§¥€£±÷×≈≠ABCXYZ', size: 40, speed: 260, alpha: 0.38, blur: 5, spacing: 7, par: 1.0, trail: [6, 12], mutate: 0.5 }
+  ]
+};
+/* ================================================= */
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W, H, DPR, vig, cols = [], sprites = [], mx = 0, my = 0, tmx = 0, tmy = 0;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (a, b) => { let x = (a * 374761393 + b * 668265263) | 0; x = (x ^ (x >>> 13)) * 1274126177 | 0; return (x ^ (x >>> 16)) >>> 0; };
+
+function pickColor(mix) {
+  let r = Math.random(), acc = 0;
+  for (const k in mix) { acc += mix[k]; if (r < acc) return k; }
+  return Object.keys(mix).pop();
+}
+
+function makeSprite(ch, color, size, blur, head) {
+  const pad = Math.ceil(blur * 3) + (head ? Math.ceil(size * 0.5) : 2);
+  const s = Math.ceil(size * 1.3) + pad * 2;
+  const c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(s * DPR);
+  const g = c.getContext('2d');
+  g.scale(DPR, DPR);
+  g.font = size + 'px "MS Gothic","Yu Gothic","Meiryo",monospace';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (blur > 0) g.filter = 'blur(' + blur + 'px)';
+  if (head) { g.shadowColor = CFG.colors[color]; g.shadowBlur = size * 0.6; g.fillStyle = '#eafff8'; }
+  else g.fillStyle = CFG.colors[color];
+  g.fillText(ch, s / 2, s / 2);
+  return { c, s, pad };
+}
+
+function buildSprites() {
+  sprites = CFG.layers.map(L => {
+    const pool = Array.from(L.pool);
+    const out = {};
+    for (const k in CFG.colors) {
+      out[k] = pool.map(ch => makeSprite(ch, k, L.size, L.blur, false));
+      out[k + '_h'] = pool.map(ch => makeSprite(ch, k, L.size, L.blur * 0.5, true));
+    }
+    return out;
+  });
+}
+
+function resetCol(o, li, initial) {
+  const L = CFG.layers[li];
+  o.v = L.speed * CFG.speedMul * rnd(0.7, 1.3);
+  o.n = Math.floor(rnd(L.trail[0], L.trail[1]));
+  o.col = o.extra ? pickColor(CFG.extraMix) : pickColor(CFG.colorMix);
+  o.seed = (Math.random() * 1e9) | 0;
+  o.y = initial ? rnd(-H * 0.3, H * 1.2) : -rnd(0, H * 0.5);
+}
+
+function buildCols() {
+  cols = CFG.layers.map((L, li) => {
+    const step = L.size * L.spacing, arr = [];
+    for (let x = -80; x < W + 80; x += step) {
+      const o = { x: x + rnd(-step * 0.2, step * 0.2) };
+      resetCol(o, li, true);
+      arr.push(o);
+    }
+    // ek sutunlar: rastgele x, yesil disi renk
+    const extra = Math.round(arr.length * CFG.extraCols);
+    for (let k = 0; k < extra; k++) {
+      const o = { x: rnd(-80, W + 80), extra: true };
+      resetCol(o, li, true);
+      arr.push(o);
+    }
+    return arr;
+  });
+}
+
+function buildVignette() {
+  vig = document.createElement('canvas'); vig.width = W; vig.height = H;
+  const g = vig.getContext('2d');
+  const r = Math.hypot(W, H) / 2;
+  const grad = g.createRadialGradient(W / 2, H / 2, r * 0.25, W / 2, H / 2, r);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,' + CFG.vignette + ')');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+}
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  buildSprites(); buildCols(); buildVignette();
+}
+
+function frame(t, dt) {
+  mx += (tmx - mx) * 0.05; my += (tmy - my) * 0.05;       // parallax yumusatma
+  const breath = 1 + CFG.breathAmp * Math.sin(t * 2 * Math.PI / CFG.breathPeriod);
+  ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+
+  CFG.layers.forEach((L, li) => {
+    const cell = L.size * 1.15, ox = -mx * L.par * CFG.parallax, oy = -my * L.par * CFG.parallax * 0.5;
+    const sp = sprites[li], pn = L.pool.length, fall = L.n || 0;
+    for (const o of cols[li]) {
+      // yavas noise/ruzgar: konuma ve zamana bagli hiz dalgasi
+      const wind = 1 + CFG.windAmp * Math.sin(o.x * 0.006 + t * 0.35 + li * 2) + CFG.windAmp * 0.5 * Math.sin(o.x * 0.017 - t * 0.5);
+      o.y += o.v * wind * breath * dt;
+      const hc = Math.floor(o.y / cell), tail = o.n * cell;
+      if (o.y - tail > H + cell) { resetCol(o, li, false); continue; }
+      for (let i = 0; i <= o.n; i++) {
+        const c = hc - i, py = c * cell;
+        if (py < -cell || py > H + cell) continue;
+        const d = o.y - py;
+        const a = i === 0 ? 1 : Math.exp(-d / (tail * 0.38));
+        if (a < 0.03) continue;
+        // karakter kimligi: hucre + mutasyon donemi (iz icinde harfler degisir)
+        const epoch = Math.floor(t * L.mutate + (hash(o.seed, c) % 1000) / 1000 * 4);
+        const gi = hash(hash(o.seed, c), epoch) % pn;
+        const s = i === 0 ? sp[o.col + '_h'][gi] : sp[o.col][gi];
+        ctx.globalAlpha = a * L.alpha;
+        ctx.drawImage(s.c, o.x + ox - s.s / 2, py + oy - s.s / 2, s.s, s.s);
+      }
+    }
+  });
+  ctx.globalAlpha = 1; ctx.drawImage(vig, 0, 0);
+}
+
+let last = 0, acc = 0, t0 = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = (now - last) / 1000; last = now;
+  acc += dt;
+  const step = 1 / CFG.fps;
+  if (acc < step) return;
+  const d = Math.min(acc, 0.1); acc = 0;
+  frame((now - t0) / 1000, d);
+}
+
+addEventListener('mousemove', e => { tmx = e.clientX / W * 2 - 1; tmy = e.clientY / H * 2 - 1; });
+addEventListener('resize', resize);
+addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); });
+addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.(); });
+
+resize();
+requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>

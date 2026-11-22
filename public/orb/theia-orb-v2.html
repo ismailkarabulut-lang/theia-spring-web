@@ -54,7 +54,7 @@ const dots=Array.from({length:260},()=>{const u=Math.random()*2-1,a=Math.random(
   const k=0.5+Math.random()*0.45;return{x:r*Math.cos(a)*k,y:u*k,z:r*Math.sin(a)*k,p:Math.random()*6.28}});
 const hits=[];
 
-/* ── İÇ KARAKTER KALABALIĞI (Kaptan 19.11) ──
+/* ── İÇ KARAKTER KALABALIĞI (Patron 19.11) ──
    Kürenin içinde harf, kod işareti, sayı: yavaşça sürükleniyor.
    Konuşma/düşünme durumunda aralarında bağlar kuruluyor. */
 const HARFLER='ABCÇDEFGHIJKLMNOPQRSTUVWXYZ0123456789{}[]()<>/\\|=+-*#%&@$λπΣ∆'.split('');
@@ -172,7 +172,7 @@ function frame(ms){
   haze.addColorStop(0,rgba(core,0.21+lvl*0.15));haze.addColorStop(0.6,rgba(core,0.09+lvl*0.08));haze.addColorStop(1,rgba(core,0));
   g.fillStyle=haze;g.beginPath();g.arc(cx,cy,R,0,6.283);g.fill();
 
-  // ── çekirdek dalgaları (Kaptan'ın kodu) ──
+  // ── çekirdek dalgaları (Patron'un kodu) ──
   if(oc.width!==W||oc.height!==H){oc.width=W;oc.height=H}
   g=og;g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter';
   g.lineCap='round';g.lineJoin='round';
@@ -350,7 +350,7 @@ function frame(ms){
     g.beginPath();g.arc(cx+p[0]*Rs,cy+p[1]*Rs,(1+tw*1.2)*D,0,6.283);g.fill();
   });
 
-  // ── enerji kalkanı (Kaptan'ın kodu) ──
+  // ── enerji kalkanı (Patron'un kodu) ──
   const wob=th=>1+0.012*Math.sin(3*th+t*0.9)+0.010*Math.sin(5*th-t*1.3)+lvl*0.055*Math.sin(7*th+t*5);
   const SEG=140,sw=[16,8,3.6,1.5],sal=[0.03,0.06,0.13,0.5];
   g.lineCap='butt';g.lineJoin='round';
@@ -369,7 +369,7 @@ function frame(ms){
     pxy=[x,y];
   }
 
-  // ── çarpışmalar (Kaptan'ın kodu) ──
+  // ── çarpışmalar (Patron'un kodu) ──
   const dt=Math.min(0.05,t-(frame.pt||t));frame.pt=t;
   let n=0.4+lvl*3.5;
   while(n>0&&hits.length<120){
