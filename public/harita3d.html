@@ -211,6 +211,13 @@ button.on {
 }
 #panel h2 { font-size: 15px; font-weight: 700; letter-spacing: 0.03em; }
 #panel .m { color: var(--mu); font-size: 11px; margin-bottom: 6px; }
+/* kanıt satırı (23.11): iddianın kaynağı — dosya:satır ya da komut */
+#panel .kanit { font-size: 10.5px; line-height: 1.55; color: rgba(255,255,255,0.66);
+  border-left: 2px solid var(--ln); padding: 3px 0 3px 8px; margin: 9px 0 2px; word-break: break-word; }
+#panel .kanit b { display: block; color: rgba(255,255,255,0.34); font-weight: 600;
+  letter-spacing: 0.12em; font-size: 8.5px; margin-bottom: 1px; }
+#panel .kanit.yok { font-style: italic; font-size: 10px; color: rgba(255,255,255,0.30);
+  border-left-color: rgba(255,255,255,0.05); }
 #panel .row { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
 #panel label { display: block; font-size: 10px; color: var(--mu); margin-top: 8px; letter-spacing: 0.03em; }
 #panel input, #panel textarea, #panel select { width: 100%; margin-top: 3px; }
@@ -408,11 +415,31 @@ if (D && Array.isArray(D.nodes)) {
 }
 const save = () => { try { localStorage.setItem('theia3d-yatay-v6', JSON.stringify(D)); } catch(e) {} };
 
+/* ═══ KANIT SATIRI (23.11.2026) ═══
+   auto-ontology deseni: her iddianın yanında kaynağı. Kaynak = dosya:satır ya da doğrulayan komut.
+   Buradaki değerler ölçülmüş çapalardır; ölçüm anı geçerse satır değişir, sayı yazılmaz. */
+const KANIT = {
+  spring: 'app/src/main/java/com/example/MainActivity.kt:84',
+  ui:     'app/src/main/java/com/example/MainActivity.kt:84',
+  vm:     'app/src/main/java/com/example/viewmodel/TheiaViewModel.kt:164',
+  room:   'app/src/main/java/com/example/data/TheiaDatabase.kt:10 · Models.kt:47',
+  nabiz:  'app/src/main/java/com/example/viewmodel/NabizBolumu.kt:78 · curl -s :8777/surum.json',
+  desk:   'server.js:461 · electron-main.js:101',
+  api:    'ss -ltnp | grep 8642',
+  gw:     'systemctl --user status hermes-gateway',
+  bt:     'python3 -m bt status',
+  sdb:    'python3 -m bt status',
+  timer:  'systemctl --user list-timers',
+  skills: 'ls ~/.hermes/skills'
+};
+
 /* ═══ 19.11 DÜĞÜM DÜZELTMELERİ ═══
    Tarayıcıda saklı eski harita (localStorage) varsa da uygulanır — idempotent.
    Kaynak: canlı ölçüm (systemctl list-timers · ss -ltnp · :3900 dinliyor). */
 (function dugumDuzelt() {
   const bul = id => D.nodes.find(n => n.id === id);
+  /* kanıt: yalnız boşsa doldur — Patron'un elle yazdığı kanıt ezilmez */
+  D.nodes.forEach(n => { if (!n.kanit && KANIT[n.id]) n.kanit = KANIT[n.id]; });
   const t = bul('timer');
   if (t) {
     t.mod = '9 timer · 03:00 · 03:30 · 23:50';
@@ -1062,6 +1089,9 @@ function panel() {
     <h2 style="color:${col(n.layer)}">${esc(n.label)}</h2>
     <div class="m">${esc(n.mod)} · ${stLabel}</div>
     <div>${esc(n.desc)}</div>
+    ${n.kanit
+      ? `<div class="kanit"><b>KANIT</b>${esc(n.kanit)}</div>`
+      : `<div class="kanit yok"><b>KANIT</b>yazılmadı — bu iddianın kaynağı yok</div>`}
     <div class="m" id="ph" style="margin-top:8px"></div>
     <div class="m" style="margin-top:10px">Giden</div>
     ${out.map(([l, i]) => chip(l[1], '→', i)).join('') || '—'}
@@ -1134,6 +1164,7 @@ function form(n, isNew) {
     <label>Ad</label><input id="fa" value="${esc(n.label)}">
     <label>Modül (uçtaki parça)</label><input id="fm" value="${esc(n.mod)}">
     <label>Açıklama</label><textarea id="fd" rows="2">${esc(n.desc)}</textarea>
+    <label>Kanıt (dosya:satır ya da komut)</label><textarea id="fkn" rows="2" placeholder="ör. MainActivity.kt:84 · python3 -m bt status">${esc(n.kanit || '')}</textarea>
     <label>Katman</label><select id="fl">${lo}</select>
     <label>Durum</label>
     <select id="fs">
@@ -1151,6 +1182,7 @@ function form(n, isNew) {
     n.label = fa.value || 'YENİ';
     n.mod = fm.value;
     n.desc = fd.value;
+    n.kanit = fkn.value.trim();
     n.layer = fl.value;
     n.st = fs.value;
     if (isNew) { n.id = 'n' + Date.now(); D.nodes.push(n); sel = n.id; }
