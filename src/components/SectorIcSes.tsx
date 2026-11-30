@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Loader2, Brain, Sparkles, AlertTriangle, ChevronDown, ChevronUp, Radio } from 'lucide-react';
+import { Send, Loader2, Brain, Sparkles, AlertTriangle, ChevronDown, ChevronUp, Radio, Volume2, Copy, Check } from 'lucide-react';
+import { Bicim } from './Bicim';
 
 /**
  * İÇ SES — Kaptan 2.0
@@ -24,6 +25,9 @@ export const SectorIcSes: React.FC = () => {
   const [dusunceAcik, setDusunceAcik] = useState(true);
   const [denetim, setDenetim] = useState(false);
   const [gecmis, setGecmis] = useState<Kayit[]>([]);
+  const [konusan, setKonusan] = useState(false);
+  const [kopyalandi, setKopyalandi] = useState(false);
+  const sesRef = useRef<HTMLAudioElement | null>(null);
 
   const dusunceRef = useRef<HTMLDivElement>(null);
   const cevapRef = useRef<HTMLDivElement>(null);
@@ -63,7 +67,10 @@ export const SectorIcSes: React.FC = () => {
           soru: x.soru, cevap: x.cevap, dusunce: '', token: x.token || 0,
           usd: x.usd || 0, parca: x.parca || 0, aday: 0, sure: 0,
         }));
-        if (k.length) setGecmis(k);
+        /* Aynı soru birden çok kez kayıtlı (tekrar koşular) → çipler tekrarlanıyordu.
+           Soruya göre tekilleştir, en yeni ilk sırada kalsın. */
+        const tekil = Array.from(new Map(k.map((x) => [x.soru, x])).values());
+        if (tekil.length) setGecmis(tekil.slice(0, 12));
       } catch { /* servis kapalıysa sessiz geç */ }
     })();
   }, []);
@@ -77,8 +84,8 @@ export const SectorIcSes: React.FC = () => {
     if (taslak.length > 0 && !denetim) setDusunceAcik(false);
   }, [taslak.length > 0, denetim]);
 
-  const sor = async () => {
-    const s = soru.trim();
+  const sor = async (metinVer?: string) => {
+    const s = (metinVer ?? soru).trim();
     if (!s || calisiyor) return;
     setCalisiyor(true);
     setHata(null);
@@ -137,7 +144,7 @@ export const SectorIcSes: React.FC = () => {
             };
             setAsama(null);
             setSonuc(yeni);
-            setGecmis((g) => [{ ...yeni }, ...g].slice(0, 12));
+            setGecmis((g) => [{ ...yeni }, ...g.filter((x) => x.soru !== yeni.soru)].slice(0, 12));
           }
         }
       }
@@ -149,8 +156,29 @@ export const SectorIcSes: React.FC = () => {
     }
   };
 
+  const dinlet = async (metin: string) => {
+    if (!metin.trim()) return;
+    if (konusan) { sesRef.current?.pause(); setKonusan(false); return; }
+    try {
+      const r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: metin }) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const ham = await r.arrayBuffer();
+      const a = new Audio(URL.createObjectURL(new Blob([ham], { type: 'audio/mpeg' })));
+      sesRef.current = a;
+      a.onended = () => setKonusan(false);
+      await a.play();
+      setKonusan(true);
+    } catch (e: any) { setHata(`Ses üretilemedi: ${e?.message || e}`); setKonusan(false); }
+  };
+
+  const kopyala = async (metin: string) => {
+    try { await navigator.clipboard.writeText(metin); setKopyalandi(true); setTimeout(() => setKopyalandi(false), 1400); }
+    catch { setHata('Panoya kopyalanamadı.'); }
+  };
+
   return (
-    <div className="flex flex-col h-[calc(100vh-250px)] min-h-[200px] rounded-xl border border-white/[0.07] bg-black/40 overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-190px)] min-h-[520px] rounded-xl border border-white/[0.07] bg-black/40 overflow-hidden">
       {/* başlık + aşama şeridi */}
       <div className="shrink-0 border-b border-white/[0.07] px-4 py-2.5 flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2">
@@ -180,10 +208,18 @@ export const SectorIcSes: React.FC = () => {
         {!taslak && !dusunce && !hata && (
           <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
             <Sparkles className="w-5 h-5 text-white/15" />
-            <p className="text-[12px] text-white/35 max-w-[420px] leading-relaxed">
+            <p className="text-[13px] text-white/35 max-w-[460px] leading-relaxed">
               Arşivine bakar, geçmişi ve bugünü tartar, sonra ne olacağını senaryolarla söyler.
               Kesinlik iddiası yok — yorum üretir.
             </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2 max-w-[620px]">
+              {['Bu hafta ne yaptım?', 'Açık işlerin gerçek durumu ne?', 'Nerede aynı hatayı tekrar ediyorum?', 'Önümüzdeki ay beni ne bekliyor?'].map((o) => (
+                <button key={o} type="button" onClick={() => { setSoru(o); sor(o); }}
+                  className="rounded-full border border-white/10 px-3 py-1.5 text-[12px] text-white/40 hover:text-white/80 hover:border-white/25 transition-colors">
+                  {o}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -220,8 +256,18 @@ export const SectorIcSes: React.FC = () => {
                 {sonuc ? 'DENETLENMİŞ ✓' : asama?.adim === 4 ? 'DENETLENMİŞ · YAZIYOR' : 'TASLAK · DENETİM SÜRÜYOR'}
               </span>
             </div>
-            <div className="text-[13px] leading-relaxed text-white/80 whitespace-pre-wrap break-words">
-              {taslak}
+            <div className="max-w-[68ch] text-[15.5px] leading-[1.72] text-white/[0.88] break-words">
+              <Bicim metin={taslak} />
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-[11px] text-white/25">
+              <button type="button" onClick={() => dinlet(taslak)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 hover:text-[#FFD689] hover:border-[#FFD689]/40 transition-colors">
+                <Volume2 className="w-3 h-3" /> {konusan ? 'durdur' : 'seslendir · Emel'}
+              </button>
+              <button type="button" onClick={() => kopyala(taslak)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 hover:text-white/70 transition-colors">
+                {kopyalandi ? <><Check className="w-3 h-3" /> kopyalandı</> : <><Copy className="w-3 h-3" /> kopyala</>}
+              </button>
             </div>
           </div>
         )}
@@ -270,7 +316,7 @@ export const SectorIcSes: React.FC = () => {
         />
         <button
           type="button"
-          onClick={sor}
+          onClick={() => sor()}
           disabled={!soru.trim() || calisiyor}
           className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] tracking-wider text-[#7C6EF5] hover:bg-[#7C6EF5]/10 disabled:opacity-30"
         >
