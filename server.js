@@ -245,7 +245,9 @@ app.get('/api/oturum/:id', async (req, res) => {
           .map((c) => c?.function?.name || c?.name || c?.tool || '')
           .filter(Boolean),
       }))
-      .filter((m) => m.metin.trim() || m.arac.length);
+      .filter((m) => m.metin.trim());   /* metni boş araç mesajları gösterilmez: sohbette
+                                           boş balon olarak yer kaplıyorlardı (29.11 ölçümü:
+                                           92 mesajın 55'i böyleydi) */
     res.json({ id: req.params.id, toplam: ham.length, mesajlar });
   } catch (e) {
     res.status(502).json({ hata: `oturum okunamadı: ${e.message}` });
@@ -360,7 +362,12 @@ const SES_SCRIPT = path.join(process.env.HOME || '/home/ismail', '.hermes', 'scr
 const SES_TMP = path.join(process.env.HOME || '/home/ismail', '.hermes', 'cache', 'scratch');
 
 app.post('/api/tts', async (req, res) => {
-  const metin = String((req.body && req.body.text) || '').slice(0, 2000).trim();
+  /* Patron 29.11 ("sakın alev olmasın işin içinde"): kokpiten gelen seslendirme YALNIZ Emel.
+     Metin ne içerirse içersin [ALEV]/[ELEVEN] işareti sunucuya ulaşmaz; işaret temizlenir,
+     böylece ses-yonlendir.py'nin premium dalı bu uçtan tetiklenemez. */
+  const metin = String((req.body && req.body.text) || '')
+    .replace(/\[\s*(alev|eleven)\s*\]/gi, '')
+    .slice(0, 2000).trim();
   if (!metin) return res.status(400).json({ hata: 'metin yok' });
   fs.mkdirSync(SES_TMP, { recursive: true });
   const damga = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

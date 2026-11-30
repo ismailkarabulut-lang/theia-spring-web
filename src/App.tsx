@@ -8,6 +8,7 @@ import { SectorCalibration } from './components/SectorCalibration';
 import { SectorKasa } from './components/SectorKasa';
 import { SectorKullanim } from './components/SectorKullanim';
 import { SectorPersona } from './components/SectorPersona';
+import { SectorIcSes } from './components/SectorIcSes';
 import { EkranKoruyucu } from './components/EkranKoruyucu';
 import { NabizKarti } from './components/NabizKarti';
 import {
@@ -112,7 +113,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -439,6 +440,10 @@ export default function App() {
 
         {activeSector === 'kullanim' && (
           <SectorKullanim />
+        )}
+
+        {activeSector === 'icses' && (
+          <SectorIcSes />
         )}
 
         {activeSector === 'persona' && (

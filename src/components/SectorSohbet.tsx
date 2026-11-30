@@ -1,41 +1,164 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Send, Loader2, AlertTriangle, Mic, Square, Volume2, Archive, X, RefreshCw, Plus, MessageSquare,
-  Maximize2, Minimize2,
+  Send, Loader2, AlertTriangle, Mic, Square, Volume2, X, RefreshCw, Plus, MessageSquare,
+  Maximize2, Minimize2, Copy, Check, Search, ChevronRight, VolumeX,
 } from 'lucide-react';
 import { UCLAR } from '../config';
 
 /**
- * SOHBET — "sesli varlık" ekranı
- * Tasarım kuralı (Patron): ekran orb'a ait. Yazı/bölüm kalabalığı yok.
- * Tek istisna: altta YARI ŞEFFAF metin şeridi — döküm buraya düşer, düzeltme buradan yapılır.
- * Geçmiş varsayılan KAPALI; sağ üstteki ikonla açılır.
+ * SOHBET — üç sekmeli sade sohbet ekranı (Patron 29.11)
+ *
+ * Patron'un isteği (birebir): "geçmiş sohbet sekmesi olmalı, sade bir tasarım böylece
+ * düşünce dökümü veya uzun metinleri kolayca okuyayım, metin seslendirme asistan
+ * tarafında emel".
+ *
+ * Eski tasarım: ekranın sahibi orb'du, yazı yarı şeffaf şeritte 11px'e sıkışıyordu.
+ * Uzun cevabı okumak mümkün değildi. Bu yüzden orb sahipliği kaldırılmadı, SEKMEYE
+ * taşındı: SOHBET (sade metin) · GEÇMİŞ (oturum listesi) · SES (orb + mikrofon).
+ *
+ * SES KURALI (Patron 29.11: "sakın alev olmasın işin içinde"): seslendirme yalnız Emel.
+ * Sunucu tarafında da /api/tts metninden [ALEV]/[ELEVEN] işaretleri silinir — bu ekrandan
+ * ElevenLabs'e gitmek imkânsız. Varsayılan zaten Emel (tr-TR-EmelNeural).
+ *
+ * Okunabilirlik ölçütü: gövde 15,5px · satır aralığı 1,72 · satır uzunluğu ~68ch.
+ * Uzun cevap katlanır (ilk bölüm açık, devamı "▸ devamı" ile) — okuma sırası bozulmasın.
  */
 interface Mesaj { rol: 'user' | 'assistant'; metin: string; ts?: number | null; arac?: string[] }
 interface OturumOzet { id: string; baslik: string; mesaj: number; baslangic: string | null; kaynak: string | null; model: string | null }
 
+type Sekme = 'sohbet' | 'gecmis' | 'ses';
+
+const KATLA_ESIK = 900;      // bu uzunluktan sonra cevap katlanır
+const KATLA_GOSTER = 700;    // katlanınca açık kalan kısım
+
+const saat = (ts?: number | null) => {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 const tarih = (iso: string | null) => {
   if (!iso) return '';
   const d = new Date(iso);
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+const gunEtiketi = (iso: string | null) => {
+  if (!iso) return 'TARİHSİZ';
+  const d = new Date(iso); const b = new Date();
+  const g = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  const dun = new Date(b.getTime() - 86400000);
+  if (g(d) === g(b)) return 'BUGÜN';
+  if (g(d) === g(dun)) return 'DÜN';
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+};
 
-/* SOHBET KALICILIĞI (Patron 19.11): sektör değişince bileşen sökülüyor, mesajlar uçuyordu.
-   Konuşma tarayıcıda saklanır; sektöre dönünce kaldığı yerden devam eder. */
+/* SOHBET KALICILIĞI (Patron 19.11): sektör değişince bileşen sökülüyor, mesajlar uçuyordu. */
 const SOHBET_ANAHTAR = 'theia-sohbet-v1';
 type SohbetKaydi = { oturumId: string | null; mesajlar: Mesaj[] };
 function sohbetOku(): SohbetKaydi {
   try {
     const d = JSON.parse(localStorage.getItem(SOHBET_ANAHTAR) || 'null');
-    if (d && Array.isArray(d.mesajlar)) return { oturumId: d.oturumId ?? null, mesajlar: d.mesajlar };
+    if (d && Array.isArray(d.mesajlar)) {
+      /* eski kayıtlarda sunucudan gelen boş araç mesajları birikmişti — okurken ayıkla */
+      const temiz = d.mesajlar.filter((m: Mesaj) => (m?.metin || '').trim());
+      return { oturumId: d.oturumId ?? null, mesajlar: temiz };
+    }
   } catch { /* bozuk kayıt: boş başla */ }
   return { oturumId: null, mesajlar: [] };
 }
 
+/** Hermes'in kendi teknik ambalajını görünümden ayıklar (Patron 29.11: okuma akışını bozuyordu).
+ *  İçerik kaybı YOK: yalnız ajan protokol etiketleri ve JSON başlıkları gizlenir, kullanıcının
+ *  yazdığı asıl mesaj ortaya çıkar. Ölçüm: bu oturumda 17 kullanıcı mesajının 2'si ambalajlıydı. */
+function temizMetin(s: string): string {
+  let t = s || '';
+  t = t.replace(/\[OUT-OF-BAND USER MESSAGE[^\]]*\]\s*([\s\S]*?)\s*\[\/OUT-OF-BAND USER MESSAGE\]/g, '$1');
+  t = t.replace(/Gateway message origin \(JSON data[^\n]*\):\s*\n?\{[^\n]*\}\s*\n?Do not guess a reply destination[^\n]*\n?/g, '');
+  t = t.replace(/\[PRIOR CONTEXT[\s\S]*?\[END OF PRIOR CONTEXT[^\]]*\]\s*/g, '');
+  t = t.replace(/\[CONTEXT COMPACTION[\s\S]*?--- END OF CONTEXT SUMMARY[^\n]*---\s*/g, '');
+  return t.trim();
+}
+
+/** Satır biçimlendirici: **kalın**, `kod`, "- " madde, "### " başlık. */
+const SatirBicim: React.FC<{ metin: string }> = ({ metin }) => {
+  const satirlar = metin.split('\n');
+  return (
+    <>
+      {satirlar.map((s, i) => {
+        const kalin = (t: string) => {
+          const p = t.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+          return p.map((x, k) => {
+            if (x.startsWith('**') && x.endsWith('**')) return <b key={k} className="text-white font-semibold">{x.slice(2, -2)}</b>;
+            if (x.startsWith('`') && x.endsWith('`')) return <code key={k} className="rounded border border-white/10 bg-white/[0.06] px-1 py-[1px] text-[13px] text-white/85">{x.slice(1, -1)}</code>;
+            return <React.Fragment key={k}>{x}</React.Fragment>;
+          });
+        };
+        if (!s.trim()) return <div key={i} className="h-3" />;
+        if (/^#{1,4}\s/.test(s)) {
+          return <h4 key={i} className="mt-5 mb-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#FFD689]/80">{s.replace(/^#{1,4}\s/, '')}</h4>;
+        }
+        if (/^\s*[-•]\s+/.test(s)) {
+          return (
+            <div key={i} className="mb-1 flex gap-2.5 pl-1">
+              <span className="mt-[9px] h-[3px] w-[3px] shrink-0 rounded-full bg-white/35" />
+              <span className="flex-1">{kalin(s.replace(/^\s*[-•]\s+/, ''))}</span>
+            </div>
+          );
+        }
+        if (/^\s*\d+[.)]\s+/.test(s)) {
+          return (
+            <div key={i} className="mb-1 flex gap-2.5 pl-1">
+              <span className="shrink-0 text-[13px] text-white/40">{s.match(/^\s*(\d+)/)![1]}.</span>
+              <span className="flex-1">{kalin(s.replace(/^\s*\d+[.)]\s+/, ''))}</span>
+            </div>
+          );
+        }
+        return <p key={i} className="mb-3">{kalin(s)}</p>;
+      })}
+    </>
+  );
+};
+
+/** Kod bloğu — ``` ile ayrılmış bloklar okunabilir kutuya düşer, dilleri etiketlenir. */
+const KodBlok: React.FC<{ kod: string; dil: string }> = ({ kod, dil }) => {
+  const [kopya, setKopya] = useState(false);
+  return (
+    <div className="mb-4 overflow-hidden rounded-lg border border-white/10 bg-black/60">
+      <div className="flex items-center gap-2 border-b border-white/[0.07] px-3 py-1.5">
+        <span className="text-[10px] tracking-[0.14em] text-white/30">{dil || 'KOD'}</span>
+        <button
+          onClick={async () => { try { await navigator.clipboard.writeText(kod); setKopya(true); setTimeout(() => setKopya(false), 1400); } catch { /* yok say */ } }}
+          className="ml-auto flex items-center gap-1 text-[10.5px] text-white/30 hover:text-white/70"
+        >
+          {kopya ? <><Check className="h-2.5 w-2.5" /> alındı</> : <><Copy className="h-2.5 w-2.5" /> kopyala</>}
+        </button>
+      </div>
+      <pre className="overflow-x-auto px-3.5 py-3 text-[12.5px] leading-[1.6] text-white/80"><code>{kod}</code></pre>
+    </div>
+  );
+};
+
+/** Gövde: ``` bloklarını ayır, gerisini satır satır biçimlendir. */
+const Bicim: React.FC<{ metin: string }> = ({ metin }) => {
+  const parcalar = metin.split('```');
+  return (
+    <>
+      {parcalar.map((p, i) => {
+        if (i % 2 === 1) {
+          const satir = p.replace(/^\n/, '').split('\n');
+          let dil = '';
+          if (satir.length && /^[A-Za-z0-9+#._-]{1,14}$/.test((satir[0] || '').trim())) { dil = satir[0].trim(); satir.shift(); }
+          return <KodBlok key={i} kod={satir.join('\n').replace(/\n$/, '')} dil={dil} />;
+        }
+        return p.trim() ? <SatirBicim key={i} metin={p} /> : null;
+      })}
+    </>
+  );
+};
+
 export const SectorSohbet: React.FC = () => {
+  const [sekme, setSekme] = useState<Sekme>('sohbet');
   const [oturumlar, setOturumlar] = useState<OturumOzet[]>([]);
   const [arsivHata, setArsivHata] = useState<string | null>(null);
-  const [arsivAcik, setArsivAcik] = useState(false);
   const [oturumId, setOturumId] = useState<string | null>(() => sohbetOku().oturumId);
   const [mesajlar, setMesajlar] = useState<Mesaj[]>(() => sohbetOku().mesajlar);
   const [girdi, setGirdi] = useState('');
@@ -43,6 +166,18 @@ export const SectorSohbet: React.FC = () => {
   const [hata, setHata] = useState<string | null>(null);
   const [konusan, setKonusan] = useState<number | null>(null);
   const [kayit, setKayit] = useState(false);
+  const [arama, setArama] = useState('');
+  const [acikUzun, setAcikUzun] = useState<Record<number, boolean>>({});
+  const [kopyalanan, setKopyalanan] = useState<number | null>(null);
+  const [tamEkran, setTamEkran] = useState(false);
+  /* sesli okuma anahtarı: açıkken cevap gelince Emel okur; kapalıyken yalnız elle.
+     Tercih tarayıcıda saklanır (Patron 21.11: "kalıcı": her açılışta yeniden kurmasın). */
+  const [sesAcik, setSesAcik] = useState<boolean>(() => {
+    try { return localStorage.getItem('theia-sesli-v1') !== '0'; } catch { return true; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('theia-sesli-v1', sesAcik ? '1' : '0'); } catch { /* yok say */ }
+  }, [sesAcik]);
 
   const sonRef = useRef<HTMLDivElement>(null);
   const sesRef = useRef<HTMLAudioElement | null>(null);
@@ -51,22 +186,16 @@ export const SectorSohbet: React.FC = () => {
   const mrRef = useRef<MediaRecorder | null>(null);
   const parcaRef = useRef<Blob[]>([]);
   const bekliyorRef = useRef(false);
-  const girdiRef = useRef<HTMLInputElement>(null);
+  const girdiRef = useRef<HTMLTextAreaElement>(null);
   const kapRef = useRef<HTMLDivElement>(null);
   const sesCtxRef = useRef<AudioContext | null>(null);
   const seviyeRef = useRef<number>(0);
-  const [tamEkran, setTamEkran] = useState(false);
-  const [acikMetin, setAcikMetin] = useState(false);   // mesajın tamamı: tıkla-aç (Patron 19.11)
 
   const orbGonder = (veri: { state?: string; level?: number | null }) => {
     orbRef.current?.contentWindow?.postMessage(veri, '*');
   };
 
-  /**
-   * Ses seviyesini ÇALAN sesten bağımsız ölç (decode tabanlı).
-   * Neden: element'i AudioContext'e bağlamak bazı sistemlerde sesi kesiyor.
-   * Burada ses normal <audio> ile çalar, orb seviyesi çözülen dalga formundan gelir.
-   */
+  /** Ses seviyesini ÇALAN sesten bağımsız ölç (decode tabanlı). */
   const sesIzle = async (ham: ArrayBuffer, a: HTMLAudioElement) => {
     try {
       if (!acRef.current) acRef.current = new AudioContext();
@@ -87,13 +216,13 @@ export const SectorSohbet: React.FC = () => {
         requestAnimationFrame(dongu);
       };
       dongu();
-    } catch { /* analiz kurulamazsa ses yine çalar, orb simülasyonda kalır */ }
+    } catch { /* analiz kurulamazsa ses yine çalar */ }
   };
 
-  const dinlet = async (i: number, metin: string) => {
+  const dinlet = async (i: number, metin: string, sessiz = false) => {
     if (konusan === i && i >= 0) { sesRef.current?.pause(); setKonusan(null); orbGonder({ state: 'idle', level: null }); return; }
     sesRef.current?.pause();
-    setHata(null);
+    if (!sessiz) setHata(null);
     setKonusan(i);
     try {
       const r = await fetch(`${UCLAR.web}/api/tts`, {
@@ -110,8 +239,15 @@ export const SectorSohbet: React.FC = () => {
       await a.play();
       sesIzle(ham, a);
     } catch (e: any) {
-      setHata(`Ses üretilemedi: ${e?.message || e}`);
+      /* Tarayıcı otomatik oynatmayı engelliyorsa (kullanıcı henüz dokunmadı) hata basma:
+         cevap zaten yazıyla duruyor, "seslendir · Emel" düğmesi elle çalıştırır.
+         Yalnız ELLE istenen seslendirmede hata göster. */
+      const ad = String(e?.name || '');
+      if (!sessiz || (ad !== 'NotAllowedError' && !/play\(\) failed/i.test(String(e?.message || '')))) {
+        setHata(`Ses üretilemedi: ${e?.message || e}`);
+      }
       setKonusan(null);
+      orbGonder({ state: 'idle', level: null });
     }
   };
 
@@ -126,7 +262,7 @@ export const SectorSohbet: React.FC = () => {
   };
   useEffect(() => { arsivYukle(); }, []);
 
-  /* her değişimde sakla — sektör değişse de konuşma yaşasın (Patron 19.11) */
+  /* her değişimde sakla — sektör değişse de konuşma yaşasın */
   useEffect(() => {
     try {
       localStorage.setItem(SOHBET_ANAHTAR, JSON.stringify({ oturumId, mesajlar: mesajlar.slice(-80) }));
@@ -134,7 +270,7 @@ export const SectorSohbet: React.FC = () => {
   }, [oturumId, mesajlar]);
 
   const oturumAc = async (id: string) => {
-    setOturumId(id); setHata(null); setMesajlar([]); setArsivAcik(false);
+    setOturumId(id); setHata(null); setMesajlar([]); setSekme('sohbet');
     try {
       const r = await fetch(`${UCLAR.web}/api/oturum/${encodeURIComponent(id)}`);
       const d = await r.json();
@@ -144,14 +280,13 @@ export const SectorSohbet: React.FC = () => {
     } catch (e: any) { setHata(e?.message || String(e)); }
   };
 
-  const yeniSohbet = () => { setOturumId(null); setMesajlar([]); setHata(null); setGirdi(''); setArsivAcik(false); };
+  const yeniSohbet = () => { setOturumId(null); setMesajlar([]); setHata(null); setGirdi(''); setSekme('sohbet'); };
 
   const sohbetEt = async (metin: string) => {
     if (!metin || bekliyorRef.current) return;
     bekliyorRef.current = true;
-    setMesajlar((m) => [...m, { rol: 'user', metin }]);
+    setMesajlar((m) => [...m, { rol: 'user', metin, ts: Date.now() }]);
     setBekliyor(true); setHata(null);
-    /* düşünme modu: cevap gelene kadar amber atımlar (Patron 19.11) */
     orbGonder({ state: 'thinking', level: null });
     try {
       const r = await fetch(`${UCLAR.web}/api/sohbet`, {
@@ -162,9 +297,8 @@ export const SectorSohbet: React.FC = () => {
       const d = await r.json();
       if (!r.ok) throw new Error(d?.hata || `HTTP ${r.status}`);
       const cevap = String(d.cevap || '');
-      setMesajlar((m) => [...m, { rol: 'assistant', metin: cevap }]);
-      /* otomatik seslendirme: cevap gelince Theia konuşsun (updater dışında, tek çağrı) */
-      if (cevap.trim()) setTimeout(() => dinlet(-1, cevap), 120);
+      setMesajlar((m) => [...m, { rol: 'assistant', metin: cevap, ts: Date.now() }]);
+      if (cevap.trim() && sesAcik) setTimeout(() => dinlet(-1, cevap, true), 120);   /* otomatik: sessiz hata */
       if (d.oturumId && d.oturumId !== oturumId) setOturumId(d.oturumId);
       arsivYukle();
     } catch (e: any) {
@@ -179,39 +313,29 @@ export const SectorSohbet: React.FC = () => {
 
   const gonder = () => { const m = girdi.trim(); if (!m) return; setGirdi(''); sohbetEt(m); };
 
+  const kopyala = async (i: number, metin: string) => {
+    try {
+      await navigator.clipboard.writeText(metin);
+      setKopyalanan(i); setTimeout(() => setKopyalanan(null), 1400);
+    } catch { setHata('Panoya kopyalanamadı.'); }
+  };
+
   const kayitBasla = async () => {
     if (kayit) return;
     setHata(null);
     try {
-      /* Mikrofon: tek kanal, gürültü bastırma + otomatik kazanç AÇIK, 64 kbps (Patron 19.11) */
       const st = await navigator.mediaDevices.getUserMedia({
-        /* autoGainControl KAPALI (Patron 19.11 ölçümü: açıkken ses 0 dB'ye dayanıp kırpılıyor,
-           örneklerin %1,4'ü bozuk → kelimeler anlaşılmaz oluyor). Kazanç ayarını sunucudaki
-           dynaudnorm/loudnorm yapıyor. */
-        /* Chromium kendi ses işleme katmanını 'goog*' anahtarlarıyla kapatır; sadece
-           autoGainControl:false yetmiyor — ölçüm: aynı mikrofon, aynı anda, Chrome'un
-           kaydı +16 dB daha yüksek çıkıp kırpılıyor (7381 örnek), yerel uygulamada temiz. */
         audio: {
           channelCount: 1,
           echoCancellation: false, noiseSuppression: false, autoGainControl: false,
           googEchoCancellation: false, googAutoGainControl: false, googAutoGainControl2: false,
           googNoiseSuppression: false, googHighpassFilter: false, googTypingNoiseDetection: false,
           sampleRate: 48000,
-        },
+        } as any,   /* goog* anahtarları TS tipinde yok; Chromium'da çalışıyor (Patron 19.11 ölçümü) */
       });
-
-      /* (1) Mikrofon otursun — açılıştaki donanım/AGC rampası kayda girmesin */
       await new Promise((r) => setTimeout(r, 500));
 
-      /* (2) Canlı seviye hattı ÖNCE kurulur ve oturur. Ölçüm (Patron 19.11, kayıt 22:27):
-             dosyanın ilk 0,5 sn'si -9,8 dB'lik bir gümlemeyle açılıyor; konuşma -13 dB.
-             Yani gümleme konuşmadan 3 dB daha yüksek ve ilk kelimeleri yutuyor. */
-      /* SES HATTI — sade (Patron 19.11): tarayıcıda kazanç/sınırlayıcı denendi, ÖLÇÜM:
-         seviye düzeldi (kırpılma 7.844 → 151 örnek) ama kelimeler daha çok bozuldu; hızlı
-         kazanç değişimi konuşmayı module ediyor. En temiz sonuç (22:27 kaydı) HAM mikrofonla
-         alındı: seviye ayarını sunucu yapıyor, burada yalnız küre için seviye ölçülüyor. */
       let an: AnalyserNode | null = null;
-      const kayitAkisi: MediaStream = st;
       try {
         const ac = new AudioContext();
         sesCtxRef.current = ac;
@@ -221,8 +345,7 @@ export const SectorSohbet: React.FC = () => {
       } catch { /* analiz kurulamazsa ses yine kaydedilir */ }
       await new Promise((r) => setTimeout(r, 250));
 
-      /* (3) Kayıt başlar — sesli "tık" YOK: hoparlörden çıkıp mikrofona giriyordu */
-      const mr = new MediaRecorder(kayitAkisi, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 });
+      const mr = new MediaRecorder(st, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64000 });
       parcaRef.current = [];
       mr.ondataavailable = (e) => { if (e.data.size) parcaRef.current.push(e.data); };
       mr.onstop = async () => {
@@ -244,7 +367,6 @@ export const SectorSohbet: React.FC = () => {
           const metin = String(d.metin || '').trim();
           setBekliyor(false);
           if (!metin) { setHata('Ses anlaşılamadı — tekrar dene.'); return; }
-          /* Metin ÖNCE görünsün: Patron okuyup düzeltebilir, sonra kendisi gönderir */
           setGirdi(metin);
           setTimeout(() => girdiRef.current?.focus(), 40);
         } catch (e: any) {
@@ -256,10 +378,8 @@ export const SectorSohbet: React.FC = () => {
       mrRef.current = mr;
       setKayit(true);
 
-      /* (4) küre mikrofon sesiyle genleşsin — görselleştirici gibi */
       if (an) {
         const analiz = an;
-        const ac = sesCtxRef.current!;
         const buf = new Uint8Array(analiz.fftSize);
         const dongu = () => {
           if (!mrRef.current || mrRef.current.state === 'inactive') return;
@@ -282,7 +402,6 @@ export const SectorSohbet: React.FC = () => {
 
   const kayitBitir = () => { if (kayit) { try { mrRef.current?.stop(); } catch { /* yok say */ } } };
 
-  /* tam ekran — haritadaki gibi (Patron 19.11) */
   const tamEkranDegistir = async () => {
     try {
       if (!document.fullscreenElement) { await kapRef.current?.requestFullscreen(); }
@@ -295,132 +414,270 @@ export const SectorSohbet: React.FC = () => {
     return () => document.removeEventListener('fullscreenchange', f);
   }, []);
 
-  const goster = acikMetin ? mesajlar.slice(-40) : mesajlar.slice(-2);
+  /* geçmiş: arama + güne göre gruplama */
+  const gruplu = useMemo(() => {
+    const q = arama.trim().toLocaleLowerCase('tr');
+    const suz = q ? oturumlar.filter((o) => (o.baslik || '').toLocaleLowerCase('tr').includes(q)) : oturumlar;
+    const map = new Map<string, OturumOzet[]>();
+    for (const o of suz) {
+      const g = gunEtiketi(o.baslangic);
+      if (!map.has(g)) map.set(g, []);
+      map.get(g)!.push(o);
+    }
+    const zaman = (l: OturumOzet[]) => Math.max(...l.map((o) => (o.baslangic ? new Date(o.baslangic).getTime() : 0)));
+    return Array.from(map.entries()).sort((a, b) => zaman(b[1]) - zaman(a[1]));   /* en yeni grup üstte */
+  }, [oturumlar, arama]);
+
+  const sekmeDugmesi = (id: Sekme, etiket: string, sag?: string) => (
+    <button
+      onClick={() => setSekme(id)}
+      className={`relative px-4 py-3.5 text-[12px] tracking-[0.1em] transition-colors ${
+        sekme === id ? 'text-white' : 'text-white/35 hover:text-white/65'
+      }`}
+    >
+      {etiket}
+      {sag && <span className="ml-2 text-[10px] text-white/25">{sag}</span>}
+      {sekme === id && <span className="absolute inset-x-3 -bottom-px h-[2px] bg-[#FFD689]" />}
+    </button>
+  );
 
   return (
-    <div ref={kapRef} className="relative h-[calc(100vh-190px)] min-h-[520px] rounded-xl overflow-hidden border border-white/[0.07] bg-black/50">
-      {/* ORB — ekranın sahibi */}
-      <iframe
-        ref={orbRef}
-        src={`${UCLAR.web}/orb/theia-orb-v2.html?embed=1`}
-        title="Theia Orb"
-        className="absolute inset-0 w-full h-full border-0"
-      />
+    <div ref={kapRef} className="relative flex h-[calc(100vh-190px)] min-h-[520px] flex-col overflow-hidden rounded-xl border border-white/[0.07] bg-black/50">
 
-      {/* tam ekran — haritadaki gibi */}
-      <button
-        onClick={tamEkranDegistir}
-        title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'}
-        className="absolute right-12 top-3 z-20 rounded-lg border border-white/10 bg-black/30 backdrop-blur-md p-2 text-white/35 hover:text-white/80 transition-colors"
-      >
-        {tamEkran ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-      </button>
-
-      {/* geçmiş ikonu — sağ üst, sönük */}
-      <button
-        onClick={() => setArsivAcik((v) => !v)}
-        title="Geçmiş sohbetler"
-        className="absolute right-3 top-3 z-20 rounded-lg border border-white/10 bg-black/30 backdrop-blur-md p-2 text-white/35 hover:text-white/80 transition-colors"
-      >
-        {arsivAcik ? <X className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
-      </button>
-
-      {arsivAcik && (
-        <div className="absolute right-3 top-12 z-30 w-[290px] max-h-[62%] overflow-y-auto rounded-xl border border-white/12 bg-black/75 backdrop-blur-xl p-2">
-          <div className="flex items-center gap-2 px-1.5 pb-2 mb-1 border-b border-white/10">
-            <span className="text-[9.5px] tracking-[0.2em] text-white/45">GEÇMİŞ · {oturumlar.length}</span>
-            <button onClick={arsivYukle} className="ml-auto text-white/30 hover:text-white/70"><RefreshCw className="w-3 h-3" /></button>
-            <button onClick={yeniSohbet} className="text-[#7C6EF5] hover:text-[#9C8FFF]"><Plus className="w-3.5 h-3.5" /></button>
-          </div>
-          {arsivHata && <div className="p-2 text-[10.5px] text-[#EF9F27]">{arsivHata}</div>}
-          {oturumlar.map((o) => (
-            <button
-              key={o.id}
-              onClick={() => oturumAc(o.id)}
-              className={`w-full text-left px-2 py-1.5 rounded-lg hover:bg-white/[0.06] ${oturumId === o.id ? 'bg-[#7C6EF5]/15' : ''}`}
-            >
-              <div className="text-[11px] text-white/75 truncate">{o.baslik}</div>
-              <div className="flex items-center gap-1.5 text-[9px] text-white/30 font-mono mt-0.5">
-                <span>{tarih(o.baslangic)}</span>
-                <MessageSquare className="w-2.5 h-2.5" />
-                <span>{o.mesaj}</span>
-              </div>
-            </button>
-          ))}
+      {/* ── sekme şeridi ── */}
+      <div className="flex shrink-0 items-center border-b border-white/[0.07] px-3">
+        {sekmeDugmesi('sohbet', 'SOHBET')}
+        {sekmeDugmesi('gecmis', 'GEÇMİŞ', String(oturumlar.length || ''))}
+        {sekmeDugmesi('ses', 'SES')}
+        <div className="ml-auto flex items-center gap-2 pr-1">
+          <button
+            onClick={() => { if (sesAcik) { sesRef.current?.pause(); setKonusan(null); } setSesAcik((v) => !v); }}
+            title={sesAcik ? 'Sesli okuma açık — kapat' : 'Sesli okuma kapalı — aç'}
+            className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] tracking-[0.12em] transition-colors ${
+              sesAcik ? 'border-[#FFD689]/30 text-[#FFD689]/85' : 'border-white/10 text-white/30 hover:text-white/70'
+            }`}
+          >
+            {sesAcik ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+            <span className="hidden sm:inline">EMEL</span>
+          </button>
+          <button onClick={yeniSohbet} title="Yeni sohbet"
+            className="rounded-lg border border-white/10 p-1.5 text-white/35 transition-colors hover:text-white/80">
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          <button onClick={tamEkranDegistir} title={tamEkran ? 'Tam ekrandan çık' : 'Tam ekran'}
+            className="rounded-lg border border-white/10 p-1.5 text-white/35 transition-colors hover:text-white/80">
+            {tamEkran ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          </button>
         </div>
-      )}
+      </div>
 
-      {/* YARI ŞEFFAF METİN ŞERİDİ — ekrandaki tek yazı alanı */}
-      <div className="absolute inset-x-0 bottom-0 z-10 p-2 pointer-events-none">
-        <div className="mx-auto max-w-[520px] rounded-2xl border border-white/[0.09] bg-black/[0.30] backdrop-blur-md px-3.5 py-1.5 pointer-events-auto">
-          {goster.length > 0 && (
-            <div
-              onClick={() => setAcikMetin((v) => !v)}
-              title={acikMetin ? 'Daralt' : 'Tamamını gör'}
-              className={`mb-1 space-y-0.5 overflow-y-auto cursor-pointer ${acikMetin ? 'max-h-[40vh]' : 'max-h-[36px]'}`}
-            >
-              {goster.map((m, i) => {
-                const gercekIdx = mesajlar.length - goster.length + i;
+      {/* ── SOHBET ── */}
+      {sekme === 'sohbet' && (
+        <>
+          <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-8">
+            <div className="mx-auto max-w-[68ch]">
+              {mesajlar.length === 0 && (
+                <div className="py-16 text-center text-[13px] leading-relaxed text-white/25">
+                  Boş ekran. Yaz, konuş ya da geçmişten bir oturum aç.
+                </div>
+              )}
+
+              {mesajlar.map((m, i) => {
+                if (!(m.metin || '').trim()) return null;   /* boş balon yok */
+                if (m.rol === 'user') {
+                  return (
+                    <div key={i} className="mb-6 flex justify-end">
+                      <div className="max-w-[78%] rounded-2xl rounded-br-sm border border-white/10 bg-white/[0.05] px-4 py-2.5 text-[14.5px] leading-relaxed text-white/85">
+                        {temizMetin(m.metin)}
+                      </div>
+                    </div>
+                  );
+                }
+                const uzun = m.metin.length > KATLA_ESIK;
+                const acik = !!acikUzun[i];
+                const gosterilen = uzun && !acik ? m.metin.slice(0, KATLA_GOSTER) : m.metin;
                 return (
-                  <div key={gercekIdx} className="flex items-baseline gap-1.5 text-[11px] leading-snug">
-                    <span className="text-[8.5px] tracking-wider text-white/20 shrink-0 w-9">
-                      {m.rol === 'user' ? 'SEN' : 'THEIA'}
-                    </span>
-                    <span className={`${m.rol === 'user' ? 'text-[#A99BFF]/75' : 'text-white/60'} break-words whitespace-pre-wrap ${acikMetin ? '' : 'line-clamp-1'}`}>
-                      {m.metin}
-                    </span>
-                    {m.rol === 'assistant' && m.metin.trim().length > 0 && (
+                  <div key={i} className="mb-7">
+                    <div className="text-[15.5px] leading-[1.72] text-white/88">
+                      <Bicim metin={gosterilen} />
+                      {uzun && !acik && <span className="text-white/30">…</span>}
+                    </div>
+
+                    {uzun && (
                       <button
-                        onClick={() => dinlet(gercekIdx, m.metin)}
-                        title={konusan === gercekIdx ? 'Durdur' : 'Sesli dinle'}
-                        className="shrink-0 text-white/25 hover:text-[#2DD4BF]"
+                        onClick={() => setAcikUzun((s) => ({ ...s, [i]: !acik }))}
+                        className="mt-1 text-[12px] tracking-[0.04em] text-white/40 transition-colors hover:text-[#FFD689]/80"
                       >
-                        {konusan === gercekIdx ? <Square className="w-2.5 h-2.5" /> : <Volume2 className="w-2.5 h-2.5" />}
+                        {acik ? '▾ daralt' : `▸ devamı · ${(m.metin.length - KATLA_GOSTER).toLocaleString('tr')} karakter`}
                       </button>
                     )}
+
+                    <div className="mt-3 flex items-center gap-2 text-[11px] tracking-[0.03em] text-white/25">
+                      <button
+                        onClick={() => dinlet(i, m.metin)}
+                        title={konusan === i ? 'Durdur' : 'Emel sesiyle dinle'}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 transition-colors hover:border-[#FFD689]/40 hover:text-[#FFD689]"
+                      >
+                        {konusan === i ? <><Square className="h-3 w-3" /> durdur</> : <><Volume2 className="h-3 w-3" /> seslendir · Emel</>}
+                      </button>
+                      <button
+                        onClick={() => kopyala(i, m.metin)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 transition-colors hover:text-white/70"
+                      >
+                        {kopyalanan === i ? <><Check className="h-3 w-3" /> kopyalandı</> : <><Copy className="h-3 w-3" /> kopyala</>}
+                      </button>
+                      {m.ts && <span className="ml-1">{saat(m.ts)}</span>}
+                    </div>
                   </div>
                 );
               })}
+
+              {bekliyor && (
+                <div className="mb-4 flex items-center gap-2 text-[12px] text-white/30">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Theia düşünüyor…
+                </div>
+              )}
+              {hata && (
+                <div className="mb-4 flex items-start gap-2 text-[12px] text-[#EF9F27]">
+                  <AlertTriangle className="mt-[2px] h-3.5 w-3.5 shrink-0" /> {hata}
+                </div>
+              )}
               <div ref={sonRef} />
             </div>
-          )}
+          </div>
 
-          {(bekliyor || hata) && (
-            <div className="mb-1.5 flex items-center gap-1.5 text-[10.5px]">
-              {bekliyor && <><Loader2 className="w-3 h-3 animate-spin text-white/35" /><span className="text-white/35">Theia dusunuyor...</span></>}
-              {hata && <><AlertTriangle className="w-3 h-3 text-[#EF9F27] shrink-0" /><span className="text-[#EF9F27]">{hata}</span></>}
+          {/* giriş */}
+          <div className="shrink-0 border-t border-white/[0.07] px-5 py-3 sm:px-8">
+            <div className="mx-auto flex max-w-[68ch] items-end gap-2">
+              <textarea
+                ref={girdiRef}
+                value={girdi}
+                rows={1}
+                onChange={(e) => setGirdi(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); gonder(); }
+                }}
+                placeholder={kayit ? 'dinliyorum…' : 'yaz ya da konuş…  (Shift+Enter yeni satır)'}
+                className="max-h-32 grow resize-none rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[14px] leading-relaxed text-white/85 outline-none placeholder:text-white/20 focus:border-white/20"
+              />
+              <button
+                onClick={kayit ? kayitBitir : kayitBasla}
+                title={kayit ? 'Bitir' : 'Konuş'}
+                className={`rounded-xl border p-2.5 transition-colors ${
+                  kayit ? 'border-[#EF9F27]/40 bg-[#EF9F27]/10 text-[#EF9F27]' : 'border-white/10 text-white/40 hover:text-white/85'
+                }`}
+              >
+                {kayit ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+              <button
+                onClick={gonder}
+                disabled={!girdi.trim() || bekliyor}
+                className="rounded-xl border border-[#FFD689]/30 px-3.5 py-2.5 text-[12px] tracking-[0.08em] text-[#FFD689] transition-colors hover:bg-[#FFD689]/10 disabled:opacity-30"
+              >
+                <Send className="inline h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ── GEÇMİŞ ── */}
+      {sekme === 'gecmis' && (
+        <>
+          <div className="shrink-0 px-5 pt-4 sm:px-8">
+            <div className="mx-auto flex max-w-[68ch] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+              <Search className="h-3.5 w-3.5 shrink-0 text-white/25" />
+              <input
+                value={arama}
+                onChange={(e) => setArama(e.target.value)}
+                placeholder="oturumlarda ara…"
+                className="grow bg-transparent text-[13.5px] text-white/85 outline-none placeholder:text-white/20"
+              />
+              <button onClick={arsivYukle} title="Yenile" className="text-white/30 hover:text-white/70">
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {arsivHata && <div className="mx-auto mt-2 max-w-[68ch] text-[11.5px] text-[#EF9F27]">{arsivHata}</div>}
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-3 py-3 sm:px-5">
+            <div className="mx-auto max-w-[68ch]">
+              {gruplu.length === 0 && (
+                <div className="py-16 text-center text-[13px] text-white/25">
+                  {arama ? 'Eşleşen oturum yok.' : 'Oturum bulunamadı.'}
+                </div>
+              )}
+              {gruplu.map(([gun, liste]) => (
+                <div key={gun}>
+                  <div className="px-2 pb-1.5 pt-4 text-[10px] tracking-[0.18em] text-white/25">{gun}</div>
+                  {liste.map((o) => (
+                    <button
+                      key={o.id}
+                      onClick={() => oturumAc(o.id)}
+                      className={`group flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-white/[0.05] ${
+                        oturumId === o.id ? 'bg-[#FFD689]/[0.08]' : ''
+                      }`}
+                    >
+                      <span className="min-w-[46px] pt-[3px] text-[11px] text-white/30">
+                        {(o.baslangic ? new Date(o.baslangic) : null)?.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) || ''}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] text-white/80 group-hover:text-white">{o.baslik || '(başlıksız)'}</span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/25">
+                          <MessageSquare className="h-2.5 w-2.5" />
+                          {o.mesaj} mesaj
+                          {o.model && <><span className="text-white/15">·</span>{o.model}</>}
+                          {o.kaynak && <><span className="text-white/15">·</span>{o.kaynak}</>}
+                        </span>
+                      </span>
+                      <ChevronRight className="mt-1 h-3.5 w-3.5 shrink-0 text-white/15 group-hover:text-white/45" />
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ── SES (orb) ── */}
+      {sekme === 'ses' && (
+        <div className="relative flex-1">
+          <iframe
+            ref={orbRef}
+            src={`${UCLAR.web}/orb/theia-orb-v2.html?embed=1`}
+            title="Theia Orb"
+            className="absolute inset-0 h-full w-full border-0"
+          />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3">
+            <div className="mx-auto flex max-w-[520px] items-center gap-2 rounded-2xl border border-white/[0.09] bg-black/40 px-3 py-2 backdrop-blur-md">
+              <span className="text-[10px] tracking-[0.16em] text-white/30">EMEL</span>
+              {konusan !== null && <span className="text-[10.5px] text-[#FFD689]/70">konuşuyor…</span>}
+              <button
+                onClick={() => { setSekme('sohbet'); setTimeout(() => girdiRef.current?.focus(), 120); }}
+                className="pointer-events-auto ml-auto text-[11px] text-white/35 hover:text-white/80"
+              >
+                yazarak devam →
+              </button>
+              <button
+                onClick={kayit ? kayitBitir : kayitBasla}
+                className={`pointer-events-auto rounded-lg border p-2 ${
+                  kayit ? 'border-[#EF9F27]/40 bg-[#EF9F27]/10 text-[#EF9F27]' : 'border-white/10 text-white/40 hover:text-white/85'
+                }`}
+                title={kayit ? 'Bitir' : 'Konuş'}
+              >
+                {kayit ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          {hata && (
+            <div className="absolute inset-x-0 top-2 mx-auto flex max-w-[520px] items-start gap-2 px-3 text-[11.5px] text-[#EF9F27]">
+              <AlertTriangle className="mt-[2px] h-3.5 w-3.5 shrink-0" /> {hata}
+              <button onClick={() => setHata(null)} className="ml-auto text-white/30 hover:text-white/70"><X className="h-3 w-3" /></button>
             </div>
           )}
-
-          <div className="flex items-center gap-1.5">
-            <input
-              ref={girdiRef}
-              value={girdi}
-              onChange={(e) => setGirdi(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') gonder(); }}
-              placeholder={kayit ? 'dinliyorum...' : 'yaz ya da konus'}
-              className="grow bg-transparent border-0 outline-none text-[12.5px] text-white/85 placeholder:text-white/20 py-1"
-            />
-            <button
-              onClick={kayit ? kayitBitir : kayitBasla}
-              title={kayit ? 'Bitir ve gonder' : 'Konusmak icin bas'}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] tracking-wider transition-colors ${
-                kayit ? 'text-[#EF9F27] bg-[#EF9F27]/[0.12]' : 'text-white/40 hover:text-white/85 hover:bg-white/[0.06]'
-              }`}
-            >
-              {kayit ? <Square className="w-3 h-3" /> : <Mic className="w-3 h-3" />}
-              {kayit ? 'BITIR' : 'KONUS'}
-            </button>
-            <button
-              onClick={gonder}
-              disabled={!girdi.trim() || bekliyor}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] tracking-wider text-[#7C6EF5] hover:bg-[#7C6EF5]/10 disabled:opacity-30"
-            >
-              <Send className="w-3 h-3" /> GONDER
-            </button>
-          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
