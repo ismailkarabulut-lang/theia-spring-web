@@ -113,7 +113,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'telemetry', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'sahne', 'telemetry', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -359,6 +359,18 @@ export default function App() {
             <iframe
               src="/harita3d.html"
               title="Theia 3D Sistem Şeması"
+              allow="fullscreen"
+              allowFullScreen
+              className="w-full h-[calc(100vh-190px)] min-h-[520px] block"
+            />
+          </div>
+        )}
+
+        {activeSector === 'sahne' && (
+          <div className="w-full rounded-xl overflow-hidden border border-white/10 bg-black/60">
+            <iframe
+              src="/sahne"
+              title="Theia Sahne — canlı bellek evreni"
               allow="fullscreen"
               allowFullScreen
               className="w-full h-[calc(100vh-190px)] min-h-[520px] block"

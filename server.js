@@ -465,6 +465,20 @@ app.post('/api/stt', express.raw({ type: ['audio/*', 'application/octet-stream']
   }
 });
 
+// ---- SAHNE — canlı bellek evreni, kokpitten sunulur (Patron 30.11) ----
+// Dosyalar yildiz dizininde üretilir (sahne-veri.timer 3 saatte bir, atomik yazım).
+// Kopya TUTULMAZ: dist'e kopyalansaydı bayatlardı; tek kaynaktan, ETag ile sunulur.
+const SAHNE_KOK = path.join(process.env.HOME || '/home/ismail', 'araclar', 'yildiz');
+const sahneden = (ad) => (req, res) => {
+  res.set('Cache-Control', 'no-cache');   /* tarayıcı her açılışta tazeliği sorsun; ETag 304 verir */
+  res.sendFile(path.join(SAHNE_KOK, ad), (e) => {
+    if (e && !res.headersSent) res.status(404).json({ hata: 'sahne dosyası yok: ' + ad });
+  });
+};
+app.get(['/sahne', '/sahne.html'], sahneden('sahne.html'));
+app.get('/sahne-veri.json', sahneden('sahne-veri.json'));
+app.get('/sahne-bag.json', sahneden('sahne-bag.json'));
+
 app.use(express.static(path.join(KOK, 'dist')));
 
 app.listen(PORT, '127.0.0.1', () => {
