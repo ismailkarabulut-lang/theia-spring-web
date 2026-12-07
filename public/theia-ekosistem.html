@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theia Ekosistemi · Harita</title>
+<style>
+  :root{
+    --bg:#0B0D12; --kutu:#12161F; --kutu2:#161C27; --cizgi:#232B3A;
+    --yazi:#E6EDF7; --soluk:#8A97AB; --vurgu:#2BD9C3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--yazi);overflow:hidden;
+    font-family:ui-sans-serif,system-ui,"Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  #sahne{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;display:block}
+  #sahne.surukle{cursor:grabbing}
+
+  /* ---- düğüm ---- */
+  .dugum{cursor:pointer}
+  .dugum .kutu{fill:var(--kutu);stroke:var(--cizgi);stroke-width:1.4;vector-effect:non-scaling-stroke;transition:fill .12s,stroke .12s}
+  .dugum:hover .kutu{fill:var(--kutu2);stroke:#3A475C}
+  .dugum.secili .kutu{stroke:var(--vurgu);stroke-width:2.4}
+  .dugum.arama .kutu{stroke:#F2C14E;stroke-width:2.4}
+  .dugum .serit{stroke-width:4}
+  .dugum .kutu,.dugum .serit{shape-rendering:geometricPrecision}
+  .dugum .ad{fill:#F2F6FD;font-size:13.5px;font-weight:650;letter-spacing:.2px}
+  .dugum .rol{fill:var(--soluk);font-size:9px;letter-spacing:.6px;text-transform:uppercase}
+  .dugum .ozet{fill:#B7C4D6;font-size:11px}
+  .dugum .alan{fill:#9FB0C6;font-size:10.2px;line-height:1.3}
+  .dugum .alan b{fill:#DCE7F6;font-weight:600}
+
+  /* ---- grup ---- */
+  .grup rect{fill:rgba(255,255,255,.014);stroke:rgba(255,255,255,.07);stroke-dasharray:5 6;rx:16}
+  .grup text{fill:rgba(230,237,247,.42);font-size:13px;letter-spacing:2.4px;font-weight:600}
+
+  /* ---- bağ ---- */
+  .bag{fill:none;stroke-width:1.8;opacity:.8;vector-effect:non-scaling-stroke}
+  .bag.veri{stroke:#2BD9C3}
+  .bag.komut{stroke:#6C8CFF}
+  .bag.ses{stroke:#FF7A59}
+  .bag.medya{stroke:#B47CFF}
+  .bag.zaman{stroke:#4FB477}
+  .bag.kullanici{stroke:#F2C14E}
+  .bag.ic{stroke:#3A475C;stroke-dasharray:4 5;opacity:.6}
+
+  /* ---- arayüz katmanı ---- */
+  #ust{position:fixed;left:0;right:0;top:0;display:flex;gap:14px;align-items:center;
+    padding:12px 18px;background:linear-gradient(180deg,rgba(11,13,18,.96),rgba(11,13,18,.55) 70%,transparent);
+    z-index:5;pointer-events:none}
+  #ust > *{pointer-events:auto}
+  #baslik{font-size:15px;font-weight:700;letter-spacing:.4px}
+  #baslik span{color:var(--vurgu)}
+  #arama{flex:0 0 230px;background:#12161F;border:1px solid var(--cizgi);color:var(--yazi);
+    border-radius:9px;padding:7px 10px;font-size:12.5px;outline:none}
+  #arama:focus{border-color:#3A475C}
+  .dugme{background:#12161F;border:1px solid var(--cizgi);color:var(--yazi);border-radius:9px;
+    padding:7px 11px;font-size:12.5px;cursor:pointer}
+  .dugme:hover{background:#182030}
+  #sayac{margin-left:auto;color:var(--soluk);font-size:12px}
+
+  #lejant{position:fixed;left:18px;bottom:16px;background:rgba(18,22,31,.9);
+    border:1px solid var(--cizgi);border-radius:12px;padding:10px 12px;font-size:11.5px;
+    color:var(--soluk);z-index:5;line-height:1.7}
+  #lejant i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+
+  #panel{position:fixed;top:64px;right:18px;width:340px;max-height:calc(100% - 96px);overflow:auto;
+    background:rgba(18,22,31,.97);border:1px solid var(--cizgi);border-radius:14px;padding:16px;
+    z-index:6;display:none;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  #panel.acik{display:block}
+  #panel h2{margin:0 0 2px;font-size:16px}
+  #panel .p-rol{color:var(--soluk);font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;margin-bottom:12px}
+  #panel .p-alan{margin:10px 0;font-size:12.5px;color:#C3D0E0;line-height:1.5}
+  #panel .p-alan b{display:block;color:#7E8DA2;font-size:10px;letter-spacing:1.1px;
+    text-transform:uppercase;margin-bottom:3px;font-weight:700}
+  #panel .kapat{position:absolute;top:10px;right:12px;background:none;border:none;color:var(--soluk);
+    font-size:18px;cursor:pointer}
+  #panel .bag-liste{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  #panel .cip{background:#0E1219;border:1px solid var(--cizgi);border-radius:7px;padding:3px 7px;
+    font-size:11px;color:#AFBDD0;cursor:pointer}
+  #panel .cip:hover{border-color:#3A475C;color:#fff}
+</style>
+</head>
+<body>
+<svg id="sahne">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8FA2BC"/>
+    </marker>
+  </defs>
+  <g id="dunya"></g>
+</svg>
+
+<div id="ust">
+  <div id="baslik">THEIA <span>EKOSİSTEMİ</span></div>
+  <input id="arama" placeholder="ara: nabız, vosk, ses…">
+  <button class="dugme" id="sifirla">sığdır</button>
+  <button class="dugme" id="yakin">+</button>
+  <button class="dugme" id="uzak">−</button>
+  <div id="sayac"></div>
+</div>
+
+<div id="lejant">
+  <div><i style="background:#F2C14E"></i>kullanıcı / karar</div>
+  <div><i style="background:#2BD9C3"></i>veri akışı</div>
+  <div><i style="background:#6C8CFF"></i>komut</div>
+  <div><i style="background:#FF7A59"></i>ses</div>
+  <div><i style="background:#B47CFF"></i>medya / üretim</div>
+  <div><i style="background:#4FB477"></i>zamanlanmış</div>
+</div>
+
+<aside id="panel"><button class="kapat" onclick="panelKapat()">✕</button><div id="panel-ic"></div></aside>
+
+<script>
+/* =========================================================================
+   VERİ — 07.12.2026 envanterinden. Her düğüm: nedir · ne işe yarar ·
+   veriyi nereden alır · nasıl işler · çıktı.
+   ========================================================================= */
+const GRUPLAR = [
+  {id:"g-patron",  ad:"",                  x:40,   y:22,   k:1, renk:"#F2C14E"},
+  {id:"g-arayuz",  ad:"ARAYÜZLER",         x:40,   y:350,  k:3, renk:"#2BD9C3"},
+  {id:"g-zaman",   ad:"ZAMANLANMIŞ İŞLER", x:40,   y:1560, k:4, renk:"#4FB477"},
+  {id:"g-kopru",   ad:"KÖPRÜ",             x:1640, y:350,  k:2, renk:"#6C8CFF"},
+  {id:"g-donanim", ad:"TELEFON DONANIMI",  x:1640, y:1090, k:2, renk:"#9AA7BB"},
+  {id:"g-cekirdek",ad:"ÇEKİRDEK",          x:2760, y:350,  k:2, renk:"#F2C14E"},
+  {id:"g-uretim",  ad:"SES · ÜRETİM",      x:2760, y:1330, k:2, renk:"#FF7A59"}
+];
+
+const DUGUMLER = [
+  /* ---------- PATRON ---------- */
+  {id:"patron", ad:"PATRON", grup:"g-patron", renk:"#F2C14E", rol:"kök · karar",
+   ozet:"İsmail · mimar",
+   nedir:"İsmail Karabulut, İstanbul'da şoför. Sistemin mimarı ve tek karar vericisi.",
+   ise:"Ne yapılacağını söyler, yapılanı ölçer, yanlışı düzeltir. Model onun yerine karar vermez.",
+   veri:"Telegram (yazı), ses (araba/yoğunken), telefon ekranı, PC ekranı.",
+   isle:"Mesaj biçimi niyet taşır: maddeli = iş, paragraf = düşünme, soru = cevap.",
+   cikti:"Karar · onay · düzeltme · yeni iş tarifi."},
+
+  /* ---------- KOKPİT ---------- */
+  {id:"kokpit", ad:"KOKPİT", grup:"g-arayuz", x:90, y:230, w:330, renk:"#2BD9C3", rol:"arayüz · PC",
+   ozet:"PC'deki Theia",
+   nedir:"PC'de çalışan Theia. ~/projeler/theia-spring-web · node · :8791 (server.js 536 satır).",
+   ise:"Masaüstü arayüzü: harita, ekran koruyucu, canlı durum. PC'ye aittir, telefondan erişime açılmaz.",
+   veri:"Nabız /pulse ve /data uçları; elle taşınan konumlar (data/harita-konumlar.json).",
+   isle:"Statik sayfaları sunar, harita konumlarını kaydeder (POST /api/harita/konumlar).",
+   cikti:"Tarayıcıda/Electron'da canlı sahne."},
+
+  {id:"kokpit-harita", ad:"HARİTA 3D", grup:"g-arayuz", x:470, y:230, w:300, renk:"#2BD9C3", rol:"ekran · kokpit",
+   ozet:"düğüm + bağ grafiği",
+   nedir:"public/harita3d.html — kokpitin düğüm/bağ haritası.",
+   ise:"Sistemin canlı topolojisini gösterir: düğümler nabızla yeşile/sarıya döner.",
+   veri:"/pulse (canlı), localStorage['theia3d-yatay-v6'] (konum), POST /api/harita/konumlar.",
+   isle:"Yerleşim AGAC=true: kök PATRON, iki kol masaüstü/telefon. Düğüm kimliği nabız anahtarıyla eşleşmeli.",
+   cikti:"Renkli canlı durum; tıklayınca düğüm bilgisi."},
+
+  {id:"kokpit-koruyucu", ad:"EKRAN KORUYUCU", grup:"g-arayuz", x:470, y:400, w:300, renk:"#2BD9C3", rol:"ekran · kokpit",
+   ozet:"matrix yağmuru",
+   nedir:"public/ekran-koruyucu.html; telefonda MatrixScreensaver.kt karşılığı.",
+   ise:"Boşta görsel; 10 katmanlı derinlik, renkli akış.",
+   veri:"Yerel (veri almaz).",
+   isle:"px/tick hız modeli (bir tick = 30 ms); solma piksel mesafesine bağlı.",
+   cikti:"Ekranda akan matris."},
+
+  /* ---------- SPRING ---------- */
+  {id:"spring", ad:"SPRING", grup:"g-arayuz", x:90, y:590, w:330, renk:"#2BD9C3", rol:"ürün · telefon",
+   ozet:"telefondaki Theia · v2.1",
+   nedir:"Android uygulaması · Kotlin · 53 .kt · paket com.example · APK 54 MB (arm64).",
+   ise:"Telefondaki Theia: sohbet, ses, harita, görev, telefon kontrolü.",
+   veri:"Hermes gateway (Tailscale 100.119.146.1:8643), nabız :8777, kendi Room DB'si.",
+   isle:"Compose UI + ViewModel + Room; model 'hermes'. Ekranlar tek Box katmanı içinde.",
+   cikti:"Telefonda çalışan ürün; her yeni kurulumda erişilebilirlik servisi elle açılmalı."},
+
+  {id:"spring-sohbet", ad:"SOHBET EKRANLARI", grup:"g-arayuz", x:470, y:590, w:300, renk:"#2BD9C3", rol:"ekran · spring",
+   ozet:"ChatSade / Chat",
+   nedir:"ChatSadeScreen.kt, ChatScreen.kt, HermesBolumu.kt.",
+   ise:"Yazışma, akış gösterimi, oturum seçme/silme.",
+   veri:"Hermes gateway SSE akışı; Room'daki sessions/messages.",
+   isle:"isStreaming ve hermesProgressText'e bağlı gösterge; oturum yoksa en yenisini açar.",
+   cikti:"Canlı yanıt + 'Theia yazıyor…' durumu."},
+
+  {id:"spring-ekranlar", ad:"DİĞER EKRANLAR", grup:"g-arayuz", x:470, y:750, w:300, renk:"#2BD9C3", rol:"ekran · spring",
+   ozet:"10 ekran",
+   nedir:"Görev · Nebula Dashboard · Persona · Sahne · Ayarlar · Team · Topology · Usage · Vault · Voice.",
+   ise:"Her biri tek bir işlevin yüzü: görev listesi, kullanım, kasa, ekip, ağ.",
+   veri:"Room DB + nabız uçları (/gorev.json /usage.json /vault.json /persona.json /plan.json).",
+   isle:"ViewModel üzerinden durum; ayarlar SettingsManager'da.",
+   cikti:"Kullanıcının dokunduğu yüzeyler."},
+
+  {id:"spring-ses", ad:"SES MODÜLÜ", grup:"g-arayuz", x:800, y:590, w:250, renk:"#2BD9C3", rol:"modül · spring",
+   ozet:"kayıt + seslendirme",
+   nedir:"VoiceScreen, SesDilim.kt, SesTanima.kt, OcrActivity'nin seslendir düğmesi.",
+   ise:"Sesi yazıya çevirir; metni Alev'in sesiyle okur.",
+   veri:"Mikrofon; OCR metni; nabız POST /seslendir.",
+   isle:"Kaydı dilimlere böler, sunucudan MP3 alır, MediaPlayer ile çalar; cihaz TTS yalnız yedek.",
+   cikti:"Konuşan Theia (MP3)."},
+
+  {id:"spring-uyandirma", ad:"UYANDIRMA (Vosk)", grup:"g-arayuz", x:800, y:750, w:250, renk:"#2BD9C3", rol:"servis · spring",
+   ozet:"\"teya\" / \"hermes\"",
+   nedir:"UyandirmaActivity + UyanmaService (ön plan servisi, mikrofon tipi).",
+   ise:"Ekran kapalıyken bile dinler; tetik kelime duyunca Theia'yı öne getirir.",
+   veri:"Mikrofon 16 kHz mono; model filesDir/vosk-model-small-en-us-0.15 (40 MB, ilk açılışta iner).",
+   isle:"Vosk + kelime listesi [thea, hermes, hey thea, hey hermes, [unk]]. Türkçe 'teya' çıktısı 'thea' olur.",
+   cikti:"Bildirim 'Uyandım: thea' + uygulama ekranı açılır."},
+
+  {id:"spring-erisim", ad:"ERİŞİLEBİLİRLİK", grup:"g-arayuz", x:800, y:910, w:250, renk:"#2BD9C3", rol:"servis · spring",
+   ozet:"göz + el",
+   nedir:"TheiaErisimService (AccessibilityService) + res/xml/theia_erisim.xml.",
+   ise:"Ekranı okur (göz), düğmelere basıp yazar (el).",
+   veri:"Ekran ağacı: pencere değişiminde 1,3 sn debounce; her 5 turda zorunlu rapor.",
+   isle:"POST /erisim ile rapor yollar; 5 sn'de bir GET /erisim/komut çeker, uygular, sonucu bildirir.",
+   cikti:"21-31 düğümlük JSON + {\"id\":n,\"ok\":bool,\"not\":\"...\"}."},
+
+  {id:"spring-veri", ad:"VERİ (Room)", grup:"g-arayuz", x:90, y:1090, w:330, renk:"#2BD9C3", rol:"veri · spring",
+   ozet:"theia_database v2",
+   nedir:"TheiaDatabase.kt, Daos.kt, Models.kt, TheiaRepository.kt.",
+   ise:"Telefonun kendi kalıcı verisi: gorevler, memory, sessions, messages.",
+   veri:"Uygulama içi yazma.",
+   isle:"Room + DAO; WAL modu (okurken -wal dosyası şart).",
+   cikti:"Cihazda theia_database."},
+
+  {id:"spring-api", ad:"API KATMANI", grup:"g-arayuz", x:90, y:1250, w:330, renk:"#2BD9C3", rol:"modül · spring",
+   ozet:"model yedeği · güncelleme",
+   nedir:"GeminiFallbackService, Guncelleyici, TelefonAksiyon, SesDilim, SesTanima.",
+   ise:"Model düşerse yedeğe geçer; APK'yı nabızdan günceller; telefon eylemlerini yürütür.",
+   veri:"Gemini API (anahtar APK'ya gömülü, .env'den), nabız /surum.json ve /apk/, telefon izinleri.",
+   isle:"Model zinciri 404/503'te sıradakine geçer; parmak izi karşılaştırmasıyla güncelleme kararı.",
+   cikti:"Yanıt ya da yeni sürüm kurulumu."},
+
+  /* ---------- KÖPRÜ ---------- */
+  {id:"tailscale", ad:"TAILSCALE", grup:"g-kopru", x:1170, y:420, w:420, renk:"#6C8CFF", rol:"ağ",
+   ozet:"theia-loq ↔ redmi-note-15-pro",
+   nedir:"Özel ağ. PC: theia-loq 100.119.146.1 · telefon: redmi-note-15-pro 100.127.91.26.",
+   ise:"Telefonla PC arasındaki tek yol; ev Wi-Fi'ı olmadan da bağlantı kurar.",
+   veri:"—",
+   isle:"Doğrudan bağlantı kurar (direct 192.168.1.110:52753); uykuya düşerse ping timeout.",
+   cikti:"8643 ve 8777 portlarına erişim."},
+
+  {id:"nabiz", ad:"NABIZ SUNUCUSU", grup:"g-kopru", x:1170, y:580, w:420, renk:"#6C8CFF", rol:"sunucu · köprü",
+   ozet:"server.py · :8777",
+   nedir:"~/projeler/theia-nabiz/server.py · 127.0.0.1:8777 (+ socat 100.119.146.1:8777).",
+   ise:"Telefonla PC arasında veri, komut, ses ve APK kanalı.",
+   veri:"state.db özeti, erişilebilirlik raporları, APK dizini, nabız sinyalleri.",
+   isle:"ThreadingHTTPServer. Uçlar: /pulse /data /erisim /erisim.json /erisim/komut /erisim/komut-ekle /erisim/sonuc /seslendir /apk/* /surum.json /gorev.json /persona.json /plan.json /usage.json /vault.json /bag/.",
+   cikti:"JSON, MP3, APK."},
+
+  {id:"nabiz-komut", ad:"KOMUT KANALI", grup:"g-kopru", x:1170, y:760, w:420, renk:"#6C8CFF", rol:"uç · ters yön",
+   ozet:"PC → telefon emri",
+   nedir:"/erisim/komut-ekle, /erisim/komut, /erisim/sonuc.",
+   ise:"PC'nin telefondan bir şey yapmasını istediği tek yol.",
+   veri:"PC tarafından kuyruğa eklenen komutlar.",
+   isle:"Kilitli kuyruk; türler: tikla (yol), yaz (metin), kaydir (yon), geri, ac (paket).",
+   cikti:"{\"id\":n,\"ok\":bool,\"not\":\"...\"} — beşi de ölçümle doğrulandı (yaz: odak bulunamazsa ok:false)."},
+
+  {id:"nabiz-apk", ad:"APK · SÜRÜM", grup:"g-kopru", x:1170, y:940, w:420, renk:"#6C8CFF", rol:"uç · yayın",
+   ozet:"/apk/ + /surum.json",
+   nedir:"Yayındaki APK'nın ve sürüm bilgisinin sunulduğu uçlar.",
+   ise:"Telefondaki Guncelleyici buradan indirip kurar.",
+   veri:"~/projeler/theia-nabiz/apk/theia-spring.apk + sha256.",
+   isle:"surum alanı hash'in ilk 16 karakteri; karşılaştırma startsWith değilse sonsuz güncelleme döngüsü olur.",
+   cikti:"İndirilebilir APK + sürüm bilgisi."},
+
+  /* ---------- ÇEKİRDEK ---------- */
+  {id:"hermes", ad:"HERMES GATEWAY", grup:"g-cekirdek", x:1730, y:230, w:600, renk:"#F2C14E", rol:"çekirdek · ben",
+   ozet:"127.0.0.1:8642 · v0.23.6",
+   nedir:"Ajan çatısı. Ben (Theia) burada çalışıyorum: model, araçlar, oturum yönetimi.",
+   ise:"Modeli çağırır, araçları yürütür (terminal, tarayıcı, dosya, ses, hafıza), oturumu tutar.",
+   veri:"state.db, araç şemaları, beceri (skill) dosyaları, hafıza.",
+   isle:"Tur başına bağlam kurar; araç sonuçlarını okur; yanıtı akıtır.",
+   cikti:"Yanıt metni, dosya, komut çıktısı, ses."},
+
+  {id:"state-db", ad:"STATE.DB", grup:"g-cekirdek", x:1730, y:420, w:600, renk:"#F2C14E", rol:"veri · arşiv",
+   ozet:"48 tablo · tüm oturumlar",
+   nedir:"~/.hermes/state.db — her turun kaydı (kullanıcı, asistan, araç çıktıları).",
+   ise:"Hafızanın ham kaynağı; arama, ayna, sayım buradan.",
+   veri:"Her mesaj ve araç çağrısı.",
+   isle:"SQLite + FTS5 (messages_fts). Sıkıştırma/arşiv ayrı tablolarda.",
+   cikti:"session_search sonuçları, telefondaki 'ayna', rakamlar."},
+
+  {id:"hindsight", ad:"HINDSIGHT", grup:"g-cekirdek", x:1730, y:610, w:600, renk:"#F2C14E", rol:"hafıza",
+   ozet:"anı bankası · 05:10 zinciri",
+   nedir:"Oturumlar arası anı bankası (plugin, bank: hermes).",
+   ise:"Uzun vadeli hatırlama: 'geçen ay ne karar verdik' sorusunun kaynağı.",
+   veri:"Günlük zincir (sahne-gunluk.timer 05:10, en fazla 20 tur).",
+   isle:"Anı çıkarımı + özetleme; auto_retain ve auto_recall kapalı (yavaşlatıyordu).",
+   cikti:"hindsight_recall/reflect yanıtları."},
+
+  {id:"yerel-bellek", ad:"YEREL BELLEK", grup:"g-cekirdek", x:1730, y:800, w:600, renk:"#F2C14E", rol:"hafıza · yerel",
+   ozet:"bellek_ara / bellek_yaz",
+   nedir:"~/projeler/yerel-bellek — kendi plugin'i (kur.sh, testler, docs).",
+   ise:"Kural, karar, tercih notlarını tutar; Türkçe arama yapar.",
+   veri:"Notlar + oturum arşivi (isteğe bağlı).",
+   isle:"SQLite FTS5 + isteğe bağlı CPU vektör.",
+   cikti:"Sıralı not listesi (başlık, tür, önem)."},
+
+  {id:"obsidyen", ad:"OBSİDYAN", grup:"g-cekirdek", x:1730, y:990, w:600, renk:"#F2C14E", rol:"not kasası",
+   ozet:"sahne belleği grafiği",
+   nedir:"Not kasası; sahne belleği ve grafik düğümleri burada.",
+   ise:"İnsan gözüyle okunabilir kalıcı notlar; sahne ağı buradan beslenir.",
+   veri:"sahne-ag timer'ının ürettiği notlar, elle yazılan belgeler.",
+   isle:"Markdown + [[bağ]]; grafiğe dönüştürülür.",
+   cikti:"Grafik görünüm, aranabilir not."},
+
+  /* ---------- SES / ÜRETİM ---------- */
+  {id:"ses-yon", ad:"SES YÖNLENDİRİCİ", grup:"g-uretim", x:2470, y:230, w:600, renk:"#FF7A59", rol:"yönlendirici",
+   ozet:"metin → ses",
+   nedir:"~/.hermes/scripts/ses-yonlendir.py.",
+   ise:"Hangi motorun konuşacağına karar verir.",
+   veri:"Metin (dosya ya da istek gövdesi); ALEV_IZIN ve [ALEV] öneki.",
+   isle:"[ALEV] + izin → ElevenLabs; aksi halde VoiceStudio (DAVUT) → Emel (edge-tts).",
+   cikti:"MP3 dosyası (log: VS-DAVUT)."},
+
+  {id:"alev", ad:"ELEVENLABS · ALEV", grup:"g-uretim", x:2470, y:420, w:600, renk:"#FF7A59", rol:"ses · birincil",
+   ozet:"premium klon",
+   nedir:"ElevenLabs üzerinde Alev klonu (premium, eleven_v4).",
+   ise:"Varsayılan konuşma sesi — sıcak, kadın, akıcı.",
+   veri:"ses-yonlendirici'den metin (en fazla 1200 karakter).",
+   isle:"Bulut TTS; kota/anahtar gerekir.",
+   cikti:"MP3 (ölçüm: 63.990 bayt / 1,9 sn istek, 3,0 sn ses)."},
+
+  {id:"voicestudio", ad:"VOICESTUDIO", grup:"g-uretim", x:2470, y:610, w:600, renk:"#FF7A59", rol:"ses · yerel",
+   ozet:"OmniVoice + CUDA · DAVUT",
+   nedir:"~/araclar/VoiceStudio · :3900 · 0.5.8 · OmniVoice, CUDA.",
+   ise:"Yerel ses klonlama; video/dudak işlerinde karakter sesi.",
+   veri:"Referans kayıt (DAVUT: id 8d826675, 17 sn) + metin.",
+   isle:"GPU üzerinde sentez; VRAM paylaşımı bonsai ile.",
+   cikti:"WAV/MP3 klon ses."},
+
+  {id:"emel", ad:"EDGE-TTS · EMEL", grup:"g-uretim", x:2470, y:800, w:600, renk:"#FF7A59", rol:"ses · yedek",
+   ozet:"tr-TR-EmelNeural",
+   nedir:"Microsoft edge-tts, ~/.venvs/tts · ~/.local/bin/edge-tts.",
+   ise:"Son yedek ses; hızlı, ücretsiz, klonsuz.",
+   veri:"Metin.",
+   isle:"Bulut servis (anahtar gerekmez); Türkçe kadın ses.",
+   cikti:"MP3."},
+
+  {id:"comfyui", ad:"COMFYUI", grup:"g-uretim", x:2470, y:990, w:600, renk:"#B47CFF", rol:"üretim · görsel",
+   ozet:"~/araclar/ComfyUI · bonsai",
+   nedir:"ComfyUI kurulumu (~/araclar/ComfyUI); GPU'yu bonsai.service ile paylaşır.",
+   ise:"Görsel/video üretimi; sahne ve klip işlerinin alt motoru.",
+   veri:"Prompt + model dosyaları.",
+   isle:"Düğüm grafiği (workflow) ile difüzyon; VRAM 6.400 MiB.",
+   cikti:"Görsel / video kareleri."},
+
+  /* ---------- ZAMANLANMIŞ ---------- */
+  {id:"z-zamanlayici", ad:"THEIA-ZAMANLAYICI", grup:"g-zaman", x:90, y:1600, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"ajana iş verir", nedir:"Zamanlanmış ajan turu.", ise:"Belirli saatte Theia'ya görev çalıştırır.",
+   veri:"Zamanlama tanımı.", isle:"systemd user timer → hermes turu.", cikti:"Çalıştırılmış tur + günlük."},
+  {id:"z-plan", ad:"PLAN-TARAYICI", grup:"g-zaman", x:340, y:1600, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"plan dosyalarını okur", nedir:"Plan tarayıcı.", ise:"Bekleyen plan maddelerini bulur.",
+   veri:"Plan dosyaları.", isle:"Tarama + özet.", cikti:"Plan durumu."},
+  {id:"z-nabiz-alarm", ad:"NABIZ-ALARM", grup:"g-zaman", x:590, y:1600, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"sessizlik uyarısı", nedir:"Nabız alarmı.", ise:"Telefon sessizse haber verir.",
+   veri:"/pulse zaman damgası.", isle:"Eşik kontrolü.", cikti:"Uyarı bildirimi."},
+  {id:"z-arsiv", ad:"MESAJ-ARSIV", grup:"g-zaman", x:840, y:1600, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"state.db → arşiv", nedir:"Mesaj arşivleyici.", ise:"Eski turları arşive taşır, bağlamı şişirmez.",
+   veri:"state.db.", isle:"Günlük dilimleme.", cikti:"Arşiv dosyaları."},
+  {id:"z-halhatir", ad:"HALHATIR", grup:"g-zaman", x:90, y:1700, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"hatırlatıcı", nedir:"Halhatır turu.", ise:"Durum yoklaması.",
+   veri:"Bellek + takvim.", isle:"Hatırlanacakları seçer.", cikti:"Not / mesaj."},
+  {id:"z-sahne-ag", ad:"SAHNE-AG", grup:"g-zaman", x:340, y:1700, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"obsidyen grafiği", nedir:"Sahne ağı tazeleyici.", ise:"Obsidyen grafiğini günceller.",
+   veri:"Sahne notları.", isle:"sahne-ag-tazele.py.", cikti:"Grafik düğümleri."},
+  {id:"z-bt", ad:"BT-DAILY", grup:"g-zaman", x:590, y:1700, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"günlük bütçe", nedir:"Bütçe/günlük koşu.", ise:"Günlük maliyet-durum koşusu.",
+   veri:"Kullanım sayaçları.", isle:"Günlük toplama.", cikti:"Günlük rapor."},
+  {id:"z-drive", ad:"DRIVE-YEDEK", grup:"g-zaman", x:840, y:1700, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"03:40 · tek yedek", nedir:"Google Drive yedeği (tek yedek zinciri).", ise:"state.db + projeler + hafıza + ~/.hermes.",
+   veri:"Disk.", isle:"04:40'ta sıkıştırıp yükler, 7 gün saklar.", cikti:"Drive'da yedek."},
+  {id:"z-tekrar", ad:"TEKRAR-GOZCU", grup:"g-zaman", x:90, y:1800, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"tekrar denetimi", nedir:"Tekrar gözcüsü.", ise:"Aynı işin tekrarını yakalar.",
+   veri:"Oturum günlükleri.", isle:"Benzerlik taraması.", cikti:"Uyarı."},
+  {id:"z-vs", ad:"VS-BOSALT", grup:"g-zaman", x:340, y:1800, w:230, renk:"#4FB477", rol:"timer",
+   ozet:"VRAM boşaltma", nedir:"VoiceStudio boşaltıcı.", ise:"Kullanılmayan modeli VRAM'den atar.",
+   veri:"GPU durumu.", isle:"Bellek kontrolü.", cikti:"Boş VRAM."},
+
+  /* ---------- DONANIM ---------- */
+  {id:"mikrofon", ad:"MİKROFON", grup:"g-donanim", x:1170, y:1420, w:230, renk:"#9AA7BB", rol:"donanım",
+   ozet:"16 kHz mono",
+   nedir:"Telefon mikrofonu (AudioRecord, VOICE_RECOGNITION).",
+   ise:"Hem uyandırma kelimesini hem sesli komutu besler.",
+   veri:"Ses.",
+   isle:"PCM 16-bit akış; Vosk ve kayıt aynı hattı paylaşır (çakışırsa biri susar).",
+   cikti:"Bayt akışı."},
+  {id:"ekran", ad:"EKRAN", grup:"g-donanim", x:1420, y:1420, w:230, renk:"#9AA7BB", rol:"donanım",
+   ozet:"erişilebilirlik ağacı",
+   nedir:"Telefon ekranı ve erişilebilirlik düğüm ağacı.",
+   ise:"Theia'nın gözü: hangi ekran, hangi düğme, tıklanabilir mi.",
+   veri:"Pencere içeriği (flagReportViewIds + flagRetrieveInteractiveWindows).",
+   isle:"Düğüm yolları (/0/0/4/0) ve metinler çıkarılır.",
+   cikti:"JSON düğüm listesi; komutlar bu yollarla basar."}
+];
+
+const BAGLAR = [
+  {a:"patron", b:"kokpit", tur:"kullanici", et:"dokunur"},
+  {a:"patron", b:"spring", tur:"kullanici", et:"kullanır"},
+  {a:"patron", b:"mikrofon", tur:"ses", et:"konuşur"},
+  {a:"patron", b:"ekran", tur:"kullanici", et:"dokunur"},
+  {a:"kokpit", b:"nabiz", tur:"veri", et:"/pulse /data"},
+  {a:"kokpit-harita", b:"nabiz", tur:"veri", et:"canlı katman"},
+  {a:"nabiz", b:"kokpit-harita", tur:"veri", et:"düğüm durumu"},
+  {a:"spring", b:"hermes", tur:"veri", et:"sohbet (8643)"},
+  {a:"hermes", b:"spring", tur:"veri", et:"akış (SSE)"},
+  {a:"spring-erisim", b:"nabiz", tur:"veri", et:"ekran raporu"},
+  {a:"nabiz-komut", b:"spring-erisim", tur:"komut", et:"tikla/yaz/…"},
+  {a:"spring-erisim", b:"nabiz-komut", tur:"komut", et:"sonuç"},
+  {a:"spring-uyandirma", b:"mikrofon", tur:"ses", et:"dinler"},
+  {a:"spring-erisim", b:"ekran", tur:"komut", et:"okur + basar"},
+  {a:"spring-ses", b:"nabiz", tur:"ses", et:"/seslendir"},
+  {a:"nabiz", b:"ses-yon", tur:"ses", et:"metin → ses"},
+  {a:"ses-yon", b:"alev", tur:"ses", et:"[ALEV]"},
+  {a:"ses-yon", b:"voicestudio", tur:"ses", et:"yerel"},
+  {a:"ses-yon", b:"emel", tur:"ses", et:"yedek"},
+  {a:"hermes", b:"state-db", tur:"veri", et:"her tur"},
+  {a:"hermes", b:"hindsight", tur:"veri", et:"anı"},
+  {a:"hermes", b:"yerel-bellek", tur:"veri", et:"not"},
+  {a:"hermes", b:"ses-yon", tur:"ses", et:"sesli yanıt"},
+  {a:"nabiz", b:"state-db", tur:"veri", et:"özet okur"},
+  {a:"nabiz-apk", b:"spring-api", tur:"medya", et:"APK indir"},
+  {a:"spring-api", b:"nabiz-apk", tur:"veri", et:"/surum.json"},
+  {a:"tailscale", b:"nabiz", tur:"veri", et:"tünel"},
+  {a:"tailscale", b:"spring", tur:"veri", et:"8643"},
+  {a:"spring-veri", b:"spring", tur:"ic", et:"Room"},
+  {a:"spring-sohbet", b:"spring", tur:"ic", et:"ekran"},
+  {a:"spring-ekranlar", b:"spring-veri", tur:"ic", et:"DAO"},
+  {a:"z-drive", b:"state-db", tur:"zaman", et:"yedek"},
+  {a:"z-arsiv", b:"state-db", tur:"zaman", et:"arşiv"},
+  {a:"z-sahne-ag", b:"obsidyen", tur:"zaman", et:"grafik"},
+  {a:"z-halhatir", b:"yerel-bellek", tur:"zaman", et:"not"},
+  {a:"z-nabiz-alarm", b:"nabiz", tur:"zaman", et:"pulse"},
+  {a:"z-zamanlayici", b:"hermes", tur:"zaman", et:"tur"},
+  {a:"z-plan", b:"hermes", tur:"zaman", et:"plan"},
+  {a:"z-vs", b:"voicestudio", tur:"zaman", et:"VRAM"},
+  {a:"z-bt", b:"state-db", tur:"zaman", et:"sayım"},
+  {a:"z-tekrar", b:"state-db", tur:"zaman", et:"tarama"},
+  {a:"comfyui", b:"obsidyen", tur:"medya", et:"üretilen görsel"}
+];
+
+/* ========================================================================= */
+const NS = "http://www.w3.org/2000/svg";
+const dunya = document.getElementById("dunya");
+const sahne = document.getElementById("sahne");
+const panel = document.getElementById("panel");
+let k = 0.62, tx = 0, ty = 0;      // ölçek + öteleme
+let secili = null;
+
+const YUK = {};
+DUGUMLER.forEach(d => YUK[d.id] = d);
+
+function el(ad, nit, ana) {
+  const e = document.createElementNS(NS, ad);
+  for (const x in (nit || {})) e.setAttribute(x, nit[x]);
+  if (ana) for (const c of ana) e.appendChild(c);
+  return e;
+}
+function yazi(x, y, sinif, metin, cap) {
+  const t = el("text", {x: x, y: y, class: sinif});
+  if (cap) t.style.fontSize = cap;
+  t.textContent = metin;
+  return t;
+}
+function sar(metin, genislik) {   // kaba satır sarma (SVG text sarar mı diye uğraşmamak için)
+  const kelimeler = metin.split(" ");
+  const satirlar = [];
+  let su = "";
+  for (const w of kelimeler) {
+    if ((su + " " + w).trim().length > genislik) { if (su) satirlar.push(su); su = w; }
+    else su = (su ? su + " " : "") + w;
+  }
+  if (su) satirlar.push(su);
+  return satirlar;
+}
+
+/* ---------- çizim ---------- */
+const DX = 430, DY = 26, IC_PAD = 22, DUG_W = 400;
+
+function dugumH(d) {
+  const gen = Math.floor(d.w / 6.6);
+  let h = 56;
+  h += sar(d.ozet || "", gen).length * 13 + 8;
+  [d.nedir, d.ise, d.veri, d.isle, d.cikti].forEach(m => {
+    h += sar(m || "", gen).length * 12.5 + 14;
+  });
+  return Math.max(120, Math.round(h));
+}
+
+function yerles() {
+  DUGUMLER.forEach(d => { d.w = DUG_W; d.h = dugumH(d); });
+  GRUPLAR.forEach(g => {
+    const uye = DUGUMLER.filter(d => d.grup === g.id);
+    if (!uye.length) { g.gen = 0; g.yuk = 0; return; }
+    const kolon = g.k || 1;
+    const satir = Math.ceil(uye.length / kolon);
+    const kolonY = new Array(kolon).fill(g.y + 46);
+    uye.forEach((d, i) => {
+      const kk = Math.floor(i / satir), sr = i % satir;
+      d.x = g.x + IC_PAD + kk * DX;
+      d.y = kolonY[kk];
+      kolonY[kk] += d.h + DY;
+    });
+    g.gen = IC_PAD * 2 + (kolon - 1) * DX + DUG_W;
+    g.yuk = Math.max(...kolonY) - g.y + 10;
+  });
+}
+
+
+function ciz() {
+  yerles();
+  dunya.innerHTML = "";
+
+  // grup bölgeleri
+  GRUPLAR.forEach(g => {
+    if (!g.gen) return;
+    const kutu = el("rect", {x: g.x, y: g.y, width: g.gen, height: g.yuk, rx: 18,
+      fill: "rgba(255,255,255,.012)", stroke: g.renk, "stroke-opacity": ".22",
+      "stroke-dasharray": "6 7", "vector-effect": "non-scaling-stroke"});
+    const b = el("text", {x: g.x + 18, y: g.y + 26, fill: g.renk, "fill-opacity": ".72",
+      "font-size": 12.5, "letter-spacing": "2.4", "font-weight": "700"});
+    b.textContent = g.ad;
+    dunya.appendChild(el("g", {class: "grup"}, [kutu, b]));
+  });
+
+  // bağlar (yükseklikler artık belli)
+  BAGLAR.forEach(b => {
+    const A = YUK[b.a], B = YUK[b.b];
+    if (!A || !B) return;
+    const ax = A.x + A.w / 2, ay = A.y + A.h / 2;
+    const bx = B.x + B.w / 2, by = B.y + B.h / 2;
+    const mx = (ax + bx) / 2;
+    const p = el("path", {d: `M ${ax} ${ay} C ${mx} ${ay}, ${mx} ${by}, ${bx} ${by}`,
+      class: "bag " + b.tur, "marker-end": "url(#ok)"});
+    p.appendChild(Object.assign(document.createElementNS(NS, "title"), {textContent: b.et || b.tur}));
+    dunya.appendChild(p);
+  });
+
+  // düğümler
+  DUGUMLER.forEach(d => {
+    const g = el("g", {class: "dugum", "data-id": d.id, transform: `translate(${d.x},${d.y})`});
+    g.appendChild(el("rect", {class: "kutu", width: d.w, height: d.h, rx: 11}));
+    g.appendChild(el("rect", {class: "serit", x: 0, y: 10, width: 3.5, height: d.h - 20, rx: 2, fill: d.renk}));
+    g.appendChild(yazi(14, 22, "ad", d.ad));
+    g.appendChild(yazi(14, 37, "rol", d.rol));
+
+    const gen = Math.floor(d.w / 6.6);
+    let y = 52;
+    sar(d.ozet || "", gen).forEach((sat) => {
+      g.appendChild(yazi(14, y, "ozet", sat));
+      y += 13;
+    });
+    y += 8;
+    [["NEDİR", d.nedir], ["NE İŞE YARAR", d.ise], ["VERİ", d.veri],
+     ["İŞLER", d.isle], ["ÇIKTI", d.cikti]].forEach(([bas, metin]) => {
+      const satirlar = sar(metin || "", gen);
+      satirlar.forEach((sat, i) => {
+        if (i === 0) {
+          const t = el("text", {x: 14, y: y, class: "alan"});
+          const b1 = el("tspan", {fill: "#7E8DA2", "font-size": 9.5, "letter-spacing": "1"});
+          b1.textContent = bas + "  ";
+          const b2 = el("tspan", {fill: "#A9B8CC"});
+          b2.textContent = sat;
+          t.appendChild(b1); t.appendChild(b2);
+          g.appendChild(t);
+        } else {
+          g.appendChild(yazi(14, y, "alan", sat));
+        }
+        y += 12.5;
+      });
+      y += 4;
+    });
+
+    g.addEventListener("click", ev => { ev.stopPropagation(); sec(d.id); });
+    dunya.appendChild(g);
+  });
+
+  olcekUygula();
+}
+
+/* ---------- ölçek / görünüm ---------- */
+function olcekUygula() {
+  dunya.setAttribute("transform", `translate(${tx},${ty}) scale(${k})`);
+  document.getElementById("sayac").textContent = Math.round(k * 100) + "%  ·  " + DUGUMLER.length + " düğüm · " + BAGLAR.length + " bağ";
+}
+
+function sigdir() {
+  const W = window.innerWidth, H = window.innerHeight;
+  const minX = Math.min(...DUGUMLER.map(d => d.x)) - 60;
+  const minY = Math.min(...DUGUMLER.map(d => d.y)) - 40;
+  const maxX = Math.max(...DUGUMLER.map(d => d.x + d.w)) + 60;
+  const maxY = Math.max(...GRUPLAR.filter(g => g.gen).map(g => g.y + g.yuk)) + 40;
+  const gen = Math.max(1, maxX - minX), yuk = Math.max(1, maxY - minY);
+  k = Math.min((W - 24) / gen, (H - 96) / yuk);
+  k = Math.max(0.15, Math.min(1.6, k));
+  tx = -minX * k + (W - gen * k) / 2;
+  ty = -minY * k + 70;
+  olcekUygula();
+}
+
+/* ---------- panel ---------- */
+function sec(id) {
+  const d = YUK[id];
+  if (!d) return;
+  secili = id;
+  document.querySelectorAll(".dugum").forEach(g =>
+    g.classList.toggle("secili", g.getAttribute("data-id") === id));
+  const ilgili = BAGLAR.filter(b => b.a === id || b.b === id).map(b => {
+    const ob = b.a === id ? b.b : b.a;
+    const yon = b.a === id ? "→" : "←";
+    return `<span class="cip" onclick="sec('${ob}')">${yon} ${YUK[ob] ? YUK[ob].ad : ob} · ${b.et || b.tur}</span>`;
+  }).join("");
+  document.getElementById("panel-ic").innerHTML = `
+    <h2 style="color:${d.renk}">${d.ad}</h2>
+    <div class="p-rol">${d.rol}</div>
+    <div class="p-alan"><b>Nedir</b>${d.nedir}</div>
+    <div class="p-alan"><b>Ne işe yarar</b>${d.ise}</div>
+    <div class="p-alan"><b>Veriyi nereden alır</b>${d.veri}</div>
+    <div class="p-alan"><b>Nasıl işler</b>${d.isle}</div>
+    <div class="p-alan"><b>Çıktı</b>${d.cikti}</div>
+    <div class="p-alan"><b>Bağlantılar</b><div class="bag-liste">${ilgili || "<i>bağ yok</i>"}</div></div>`;
+  panel.classList.add("acik");
+}
+function panelKapat() {
+  panel.classList.remove("acik");
+  secili = null;
+  document.querySelectorAll(".dugum").forEach(g => g.classList.remove("secili"));
+}
+
+/* ---------- sürükle / zoom ---------- */
+let suruyor = false, bx = 0, by = 0;
+sahne.addEventListener("pointerdown", e => {
+  if (e.target.closest(".dugum")) return;
+  suruyor = true; bx = e.clientX - tx; by = e.clientY - ty;
+  sahne.classList.add("surukle"); sahne.setPointerCapture(e.pointerId);
+});
+sahne.addEventListener("pointermove", e => {
+  if (!suruyor) return;
+  tx = e.clientX - bx; ty = e.clientY - by; olcekUygula();
+});
+sahne.addEventListener("pointerup", e => {
+  suruyor = false; sahne.classList.remove("surukle");
+});
+sahne.addEventListener("wheel", e => {
+  e.preventDefault();
+  const onceki = k;
+  const yon = e.deltaY > 0 ? 0.9 : 1.1;
+  k = Math.max(0.16, Math.min(2.2, k * yon));
+  // imleç merkezli zoom
+  const mx = e.clientX, my = e.clientY;
+  tx = mx - (mx - tx) * (k / onceki);
+  ty = my - (my - ty) * (k / onceki);
+  olcekUygula();
+}, {passive: false});
+
+document.getElementById("yakin").onclick = () => { k = Math.min(2.2, k * 1.25); olcekUygula(); };
+document.getElementById("uzak").onclick = () => { k = Math.max(0.16, k * 0.8); olcekUygula(); };
+document.getElementById("sifirla").onclick = sigdir;
+
+/* ---------- arama ---------- */
+document.getElementById("arama").addEventListener("input", e => {
+  const q = e.target.value.toLowerCase().trim();
+  document.querySelectorAll(".dugum").forEach(g => {
+    const d = YUK[g.getAttribute("data-id")];
+    const metin = [d.ad, d.ozet, d.nedir, d.ise, d.veri, d.isle, d.cikti].join(" ").toLowerCase();
+    g.classList.toggle("arama", q.length > 1 && metin.includes(q));
+  });
+});
+
+document.addEventListener("keydown", e => { if (e.key === "Escape") panelKapat(); });
+window.addEventListener("resize", sigdir);
+
+ciz();
+sigdir();
+</script>
+</body>
+</html>
