@@ -378,6 +378,18 @@ export default function App() {
           </div>
         )}
 
+        {activeSector === 'sistem' && (
+          <div className="w-full rounded-xl overflow-hidden border border-white/10 bg-black/60">
+            <iframe
+              src="/sistem.html"
+              title="Theia Sistem HUD — canlı PC yükü"
+              allow="fullscreen"
+              allowFullScreen
+              className="w-full h-[calc(100vh-190px)] min-h-[520px] block"
+            />
+          </div>
+        )}
+
         {activeSector === 'telemetry' && (
           <div className="space-y-3">
             <NabizKarti />

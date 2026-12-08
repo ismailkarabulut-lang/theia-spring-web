@@ -3,7 +3,7 @@ import { StatusPill } from './StatusPill';
 import { formatTurkishNumber } from '../utils/telemetry';
 import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play, Orbit, Globe, BookOpen, BarChart3, UserRound, Zap, Brain } from 'lucide-react';
 
-export type SectorTab = 'harita' | 'sahne' | 'telemetry' | 'security' | 'terminal' | 'calibration' | 'kasa' | 'kullanim' | 'persona' | 'icses';
+export type SectorTab = 'harita' | 'sahne' | 'sistem' | 'telemetry' | 'security' | 'terminal' | 'calibration' | 'kasa' | 'kullanim' | 'persona' | 'icses';
 
 interface CockpitHeaderProps {
   activeSector: SectorTab;
@@ -129,6 +129,12 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
       label: 'PERSONA',
       sectorCode: 'SEKTÖR 10',
       icon: <UserRound className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'sistem',
+      label: 'SİSTEM HUD',
+      sectorCode: 'SEKTÖR 11',
+      icon: <Cpu className="w-3.5 h-3.5" />,
     },
   ];
 

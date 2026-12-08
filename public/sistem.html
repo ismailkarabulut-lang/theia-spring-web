@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THEIA · SİSTEM KONTROL</title>
+<style>
+  :root{
+    --zemin:#05060f;
+    --zemin2:#0a0f26;
+    --cam:#2be0ff;
+    --cam-sonuk:rgba(43,224,255,.22);
+    --magenta:#ff2d78;
+    --amber:#ffc24e;
+    --yesil:#43e08a;
+    --metin:#cfe9f5;
+    --soluk:rgba(207,233,245,.45);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:var(--zemin);color:var(--metin);
+    font-family:ui-monospace,"JetBrains Mono","DejaVu Sans Mono",monospace;cursor:default}
+  body.gizli{cursor:none}
+  #sahne{position:fixed;inset:0;
+    background:
+      radial-gradient(1200px 800px at 50% 45%, rgba(43,224,255,.075), transparent 62%),
+      radial-gradient(900px 700px at 82% 88%, rgba(255,45,120,.07), transparent 60%),
+      linear-gradient(160deg, var(--zemin), #070a1c 45%, var(--zemin2));}
+  #sahne::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(43,224,255,.045) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(43,224,255,.045) 1px, transparent 1px);
+    background-size:52px 52px;
+    mask-image:radial-gradient(circle at 50% 45%, rgba(0,0,0,.85), transparent 78%)}
+  #cerceve{position:absolute;inset:14px;border:1px solid rgba(43,224,255,.16);border-radius:6px;pointer-events:none}
+  #cerceve i{position:absolute;width:26px;height:26px;border:1px solid var(--cam);opacity:.55}
+  #cerceve i:nth-child(1){top:-1px;left:-1px;border-right:0;border-bottom:0}
+  #cerceve i:nth-child(2){top:-1px;right:-1px;border-left:0;border-bottom:0}
+  #cerceve i:nth-child(3){bottom:-1px;left:-1px;border-right:0;border-top:0}
+  #cerceve i:nth-child(4){bottom:-1px;right:-1px;border-left:0;border-top:0}
+
+  .ust{position:absolute;top:26px;left:44px;right:44px;display:flex;justify-content:space-between;align-items:flex-start}
+  .marka .ad{font-size:26px;letter-spacing:.42em;color:#eaf9ff;text-shadow:0 0 18px rgba(43,224,255,.7)}
+  .marka .alt{font-size:9.5px;letter-spacing:.34em;color:var(--soluk);margin-top:7px}
+  .sag-ust{text-align:right;font-size:11px;letter-spacing:.22em;color:var(--soluk);line-height:1.9}
+  .sag-ust b{color:var(--cam);font-weight:400}
+  #tamBtn{margin-top:8px;background:transparent;border:1px solid rgba(43,224,255,.35);color:var(--cam);
+    padding:6px 12px;font:inherit;font-size:9.5px;letter-spacing:.24em;border-radius:3px;cursor:pointer}
+  #tamBtn:hover{background:rgba(43,224,255,.1);box-shadow:0 0 22px rgba(43,224,255,.28)}
+
+  #orta{position:fixed;left:22px;right:22px;top:78px;bottom:18px;
+    display:grid;grid-template-columns:minmax(300px,22vw) 1fr minmax(260px,20vw);grid-template-rows:1fr 84px;gap:16px}
+
+  .panel{position:relative;border:1px solid rgba(43,224,255,.14);border-radius:4px;padding:14px 16px;
+    background:linear-gradient(180deg, rgba(12,22,48,.55), rgba(6,10,26,.25))}
+  .panel::before,.panel::after{content:"";position:absolute;width:12px;height:12px;border:1px solid rgba(43,224,255,.5)}
+  .panel::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+  .panel::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+  .panel h3{font-size:10.5px;letter-spacing:.30em;color:var(--cam);font-weight:400;margin-bottom:12px;
+    display:flex;justify-content:space-between;align-items:center}
+  .panel h3 span{color:var(--soluk);letter-spacing:.16em}
+
+  #sol,#sag{display:flex;flex-direction:column;gap:14px;justify-content:space-between}
+  #sag{gap:12px}
+  .panel{display:flex;flex-direction:column}
+  #cekirdekler{display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:1fr;gap:10px;flex:1;min-height:0}
+  #cekirdekPanel{flex:1;min-height:0}
+  .cekirdek{display:flex;flex-direction:column;align-items:center;min-height:0}
+  .cekirdek .y{font-size:10px;letter-spacing:.04em;color:var(--soluk);margin-bottom:5px;font-weight:700}
+  .cekirdek .kolon{flex:1;width:76%;position:relative;min-height:0;border-radius:2px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(43,224,255,.10),rgba(43,224,255,.03));
+    border:1px solid rgba(43,224,255,.10)}
+  .cekirdek .kolon i{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:2px;
+    transition:height .45s ease,background .45s ease,box-shadow .45s ease}
+  .cekirdek .ad{font-size:9px;letter-spacing:.08em;color:var(--soluk);margin-top:6px}
+
+  .servisler{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .servis{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.14em;color:var(--soluk);
+    border:1px solid rgba(43,224,255,.12);padding:7px 8px;border-radius:3px;background:rgba(10,18,40,.5)}
+  .servis .nokta{width:6px;height:6px;border-radius:50%;background:var(--yesil);box-shadow:0 0 9px var(--yesil)}
+  .servis.kapali .nokta{background:var(--magenta);box-shadow:0 0 9px var(--magenta)}
+  .servis.kapali{color:rgba(255,45,120,.85);border-color:rgba(255,45,120,.3)}
+
+  .satir{display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.14em;color:var(--soluk);margin-top:9px}
+  .satir b{color:var(--metin);font-weight:400}
+  .yatay{height:4px;background:rgba(43,224,255,.1);margin-top:6px;position:relative;overflow:hidden}
+  .yatay i{position:absolute;inset:0 100% 0 0;transition:inset .5s ease;
+    background:linear-gradient(90deg,var(--magenta),var(--amber))}
+  .yatay.ince{height:3px;background:rgba(43,224,255,.08);margin-top:5px}
+  .yatay.ince i{background:linear-gradient(90deg,var(--cam),var(--amber))}
+
+  #merkez{position:relative;display:flex;align-items:center;justify-content:center}
+  #halkaAlan{position:relative;width:min(70vh,760px);height:min(70vh,760px)}
+  #halka{width:100%;height:100%;filter:drop-shadow(0 0 26px rgba(43,224,255,.18))}
+  .donen{transform-origin:50% 50%;animation:don 42s linear infinite}
+  .donen-ters{transform-origin:50% 50%;animation:don 68s linear infinite reverse}
+  @keyframes don{to{transform:rotate(360deg)}}
+  #merkezYazi{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;width:70%;z-index:3}
+  #merkezYazi .buyuk{font-size:clamp(40px,7.2vh,74px);letter-spacing:.06em;color:#f2fdff;
+    text-shadow:0 0 26px rgba(43,224,255,.85),0 0 60px rgba(43,224,255,.35)}
+  #merkezYazi .etiket{font-size:10px;letter-spacing:.46em;color:var(--cam);margin-top:6px}
+  #merkezYazi .alt{margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--soluk);line-height:1.9}
+  #merkezYazi .alt b{color:var(--amber);font-weight:400}
+
+  .uydu{position:absolute;text-align:center}
+  #uydu1{left:-13%;top:-1%}
+  #uydu2{right:-13%;top:-1%}
+  #uydu3{left:-13%;bottom:-2%}
+  #uydu4{right:-13%;bottom:-2%}
+  .halkaKap{position:relative;width:104px;height:104px;margin:0 auto}
+  .mini{width:100%;height:100%}
+  .miniDeger{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .miniDeger b{font-size:27px;font-weight:700;color:#f6feff;letter-spacing:.01em;
+    text-shadow:0 0 16px rgba(43,224,255,.8),0 0 40px rgba(43,224,255,.3)}
+  .miniDeger i{font-style:normal;font-size:9px;font-weight:700;color:var(--cam);margin-left:3px;letter-spacing:.06em}
+  .uydu .etiket{font-size:11px;letter-spacing:.30em;color:var(--cam);margin-top:9px;font-weight:700;
+    text-shadow:0 0 12px rgba(43,224,255,.55)}
+  .uydu .alt{font-size:10px;letter-spacing:.16em;color:var(--soluk);margin-top:5px}
+
+  #alt{grid-column:1 / -1;display:grid;grid-template-columns:1fr 420px;gap:16px;align-items:center}
+  #serit{overflow:hidden;white-space:nowrap;height:34px;display:flex;align-items:center;
+    border-left:2px solid rgba(255,45,120,.5);padding:0 0 0 10px;font-size:11px;letter-spacing:.26em;
+    color:rgba(255,194,78,.95);background:linear-gradient(90deg,rgba(255,45,120,.05),transparent 70%)}
+  #serit span{display:inline-block;padding-left:100%;animation:kay 26s linear infinite}
+  @keyframes kay{to{transform:translateX(-100%)}}
+  #grafik{height:46px;width:100%;display:block}
+
+  /* ---------- DERİNLİK KATMANLARI ---------- */
+  #toz{position:fixed;inset:0;pointer-events:none;opacity:.6;z-index:0}
+  #sahne{transition:transform .6s ease-out}
+  #partikul,#sahne{will-change:transform}
+
+  /* merkez: 3B eğim + holografik katmanlar */
+  #halkaAlan{transform:perspective(1400px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+    transform-style:preserve-3d;transition:transform .45s ease-out}
+  #halka{filter:drop-shadow(0 0 24px rgba(43,224,255,.2))}
+  .katman{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+  #tarama{background:repeating-linear-gradient(0deg, rgba(43,224,255,.07) 0 2px, transparent 2px 7px);
+    mask-image:radial-gradient(circle, #000 58%, transparent 74%);
+    animation:taramaKay 7s linear infinite}
+  @keyframes taramaKay{to{transform:translateY(28px)}}
+  #donenIsik{background:conic-gradient(from 0deg, transparent 0deg 300deg,
+      rgba(43,224,255,.22) 342deg, transparent 360deg);
+    mask-image:radial-gradient(circle, transparent 44%, #000 60%, transparent 84%);
+    animation:don 9s linear infinite}
+  #icIsik{box-shadow:inset 0 0 90px rgba(43,224,255,.10), inset 0 0 220px rgba(180,124,255,.07);
+    animation:nefesIc 8s ease-in-out infinite}
+  @keyframes nefesIc{0%,100%{opacity:.65}50%{opacity:1}}
+
+  /* paneller: hafif yüzme (blur yok — yazılım çiziminde pahalı) */
+  .panel{animation:yuz 8s ease-in-out infinite}
+  .panel:nth-child(2){animation-delay:-2.6s}
+  .panel:nth-child(3){animation-delay:-5.1s}
+  @keyframes yuz{50%{transform:translateY(-3px)}}
+  .panel::before,.panel::after{animation:kirp 4.5s ease-in-out infinite}
+  @keyframes kirp{0%,92%,100%{opacity:1}95%{opacity:.25}}
+  /* sekme arkada kalınca animasyonlar dursun (CPU boşa yanmasın) */
+  body.duraklat *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div id="sahne"></div>
+<canvas id="toz"></canvas>
+<div id="cerceve"><i></i><i></i><i></i><i></i></div>
+
+<div class="ust">
+  <div class="marka">
+    <div class="ad">THEIA</div>
+    <div class="alt">SYSTEM CONTROL · LOQ</div>
+  </div>
+  <div class="sag-ust">
+    <div id="saat">--:--:--</div>
+    <div>ÇALIŞMA <b id="calisma">--</b></div>
+    <button id="tamBtn">TAM EKRAN · F</button>
+  </div>
+</div>
+
+<div id="orta">
+  <div id="sol">
+    <div class="panel" id="cekirdekPanel">
+      <h3>ÇEKİRDEKLER <span id="cekirdekSayi"></span></h3>
+      <div id="cekirdekler"></div>
+    </div>
+  </div>
+
+  <div id="merkez">
+   <div id="halkaAlan">
+    <svg id="halka" viewBox="0 0 400 400">
+      <!-- uzak tırtıl -->
+      <g id="tirtil" class="donen"></g>
+      <!-- dış çerçeve -->
+      <circle cx="200" cy="200" r="176" fill="none" stroke="rgba(43,224,255,.18)" stroke-width="1"/>
+      <circle cx="200" cy="200" r="150" fill="none" stroke="rgba(43,224,255,.12)" stroke-width="1"/>
+      <!-- CPU yayı -->
+      <circle id="cpuYay" cx="200" cy="200" r="163" fill="none" stroke="url(#gradCpu)" stroke-width="10"
+              stroke-linecap="round" transform="rotate(135 200 200)" stroke-dasharray="0 1024"/>
+      <circle cx="200" cy="200" r="163" fill="none" stroke="rgba(43,224,255,.07)" stroke-width="10"
+              transform="rotate(135 200 200)" stroke-dasharray="768 1024"/>
+      <!-- iç tırtıl -->
+      <g id="icTirtil" class="donen-ters"></g>
+      <!-- GPU yayı (iç) -->
+      <circle id="gpuYay" cx="200" cy="200" r="134" fill="none" stroke="url(#gradGpu)" stroke-width="6"
+              stroke-linecap="round" transform="rotate(135 200 200)" stroke-dasharray="0 842"/>
+      <circle cx="200" cy="200" r="134" fill="none" stroke="rgba(255,45,120,.07)" stroke-width="6"
+              transform="rotate(135 200 200)" stroke-dasharray="632 842"/>
+      <defs>
+        <linearGradient id="gradCpu" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#2be0ff"/><stop offset="70%" stop-color="#7ef0ff"/>
+          <stop offset="100%" stop-color="#ffc24e"/>
+        </linearGradient>
+        <linearGradient id="gradGpu" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#ff2d78"/><stop offset="100%" stop-color="#b47cff"/>
+        </linearGradient>
+      </defs>
+      <circle id="cpuNokta" cx="200" cy="200" r="4.5" fill="#eaf9ff"/>
+      <!-- dekoratif: yörüngede dönen noktalar + kesikli dış halka -->
+      <g class="donen" style="animation-duration:26s">
+        <circle cx="200" cy="26" r="2.6" fill="#7ef0ff" opacity=".9"/>
+        <circle cx="374" cy="200" r="1.8" fill="#ff2d78" opacity=".85"/>
+      </g>
+      <circle class="donen-ters" cx="200" cy="200" r="196" fill="none"
+              stroke="rgba(255,45,120,.22)" stroke-width="1" stroke-dasharray="2 16"
+              style="animation-duration:120s"/>
+    </svg>
+
+    <div class="katman" id="icIsik"></div>
+    <div class="katman" id="donenIsik"></div>
+    <div class="katman" id="tarama"></div>
+
+    <!-- köşe etiketlerinden halkaya ince kılavuz çizgileri -->
+    <svg class="katman" id="kilavuz" viewBox="0 0 400 400">
+      <g stroke="rgba(43,224,255,.28)" stroke-width=".7" stroke-dasharray="1 6" fill="none">
+        <line x1="26" y1="30" x2="86" y2="86"/>
+        <line x1="374" y1="30" x2="314" y2="86"/>
+        <line x1="26" y1="370" x2="86" y2="314"/>
+        <line x1="374" y1="370" x2="314" y2="314"/>
+      </g>
+      <g fill="rgba(43,224,255,.55)">
+        <circle cx="86" cy="86" r="1.6"/><circle cx="314" cy="86" r="1.6"/>
+        <circle cx="86" cy="314" r="1.6"/><circle cx="314" cy="314" r="1.6"/>
+      </g>
+    </svg>
+
+    <div id="merkezYazi">
+      <div class="buyuk" id="cpuYuzde">--</div>
+      <div class="etiket">İŞLEMCİ YÜKÜ</div>
+      <div class="alt">SICAKLIK <b id="cpuSicaklik">--</b> · <span id="gpuEtiket">GPU</span> <b id="gpuYuzde">--</b></div>
+    </div>
+
+    <div class="uydu" id="uydu1">
+      <div class="halkaKap"><svg class="mini" id="mRam" viewBox="0 0 100 100"></svg>
+        <div class="miniDeger"><b id="ramYuzde">--</b><i>%</i></div></div>
+      <div class="etiket">BELLEK</div>
+      <div class="alt" id="ramAlt">--</div>
+    </div>
+    <div class="uydu" id="uydu2">
+      <div class="halkaKap"><svg class="mini" id="mGpu" viewBox="0 0 100 100"></svg>
+        <div class="miniDeger"><b id="gpuSicaklik">--</b><i>°C</i></div></div>
+      <div class="etiket">GPU SICAKLIK</div>
+      <div class="alt" id="gpuAlt">--</div>
+    </div>
+    <div class="uydu" id="uydu3">
+      <div class="halkaKap"><svg class="mini" id="mNvme" viewBox="0 0 100 100"></svg>
+        <div class="miniDeger"><b id="nvme">--</b><i>°C</i></div></div>
+      <div class="etiket">NVME</div>
+      <div class="alt" id="nvmeAlt">--</div>
+    </div>
+    <div class="uydu" id="uydu4">
+      <div class="halkaKap"><svg class="mini" id="mAg" viewBox="0 0 100 100"></svg>
+        <div class="miniDeger"><b id="agHiz">--</b><i>KB/s</i></div></div>
+      <div class="etiket">AĞ</div>
+      <div class="alt" id="agAlt">--</div>
+    </div>
+   </div>
+  </div>
+
+  <div id="sag">
+    <div class="panel">
+      <h3>SERVİSLER <span id="acikSayi"></span></h3>
+      <div class="servisler" id="servisler"></div>
+    </div>
+    <div class="panel">
+      <h3>YÜK <span>1 / 5 / 15</span></h3>
+      <div class="satir"><span id="yuk">--</span></div>
+      <div class="satir"><span>MHz</span><b id="mhz">--</b></div>
+    </div>
+    <div class="panel">
+      <h3>SICAKLIKLAR</h3>
+      <div class="satir"><span>İŞLEMCİ</span><b id="sCpu">--</b></div>
+      <div class="yatay ince"><i id="sCpuBar"></i></div>
+      <div class="satir"><span>NVME</span><b id="sNvme">--</b></div>
+      <div class="yatay ince"><i id="sNvmeBar"></i></div>
+      <div class="satir"><span>WIFI</span><b id="sWifi">--</b></div>
+      <div class="yatay ince"><i id="sWifiBar"></i></div>
+    </div>
+    <div class="panel">
+      <h3>DEPOLAMA</h3>
+      <div class="satir"><span>KÖK</span><b id="diskBos">--</b></div>
+      <div class="yatay"><i id="diskBar"></i></div>
+      <div class="satir"><span>VRAM</span><b id="vram">--</b></div>
+      <div class="yatay"><i id="vramBar"></i></div>
+      <div class="satir"><span>TAKAS</span><b id="takas">--</b></div>
+      <div class="yatay"><i id="takasBar"></i></div>
+      <div class="satir"><span>GÜÇ</span><b id="guc">--</b></div>
+    </div>
+    <div class="panel">
+      <h3>AĞ <span>ANLIK</span></h3>
+      <div class="satir"><span>İNDİRME</span><b id="agIn">--</b></div>
+      <div class="yatay ince"><i id="agInBar"></i></div>
+      <div class="satir"><span>YÜKLEME</span><b id="agOut">--</b></div>
+      <div class="yatay ince"><i id="agOutBar"></i></div>
+    </div>
+  </div>
+
+  <div id="alt">
+    <div id="serit"><span id="seritYazi">SİSTEM NORMAL</span></div>
+    <div class="panel" style="padding:8px 12px">
+      <h3 style="margin-bottom:2px">CPU GEÇMİŞİ <span>80 sn</span></h3>
+      <svg id="grafik" viewBox="0 0 300 44" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="gGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2be0ff" stop-opacity=".5"/>
+            <stop offset="100%" stop-color="#2be0ff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const gecmis = [];
+const T = { cam:'#2be0ff', magenta:'#ff2d78', amber:'#ffc24e' };
+
+/* tırtıl çizimleri: kadran hissi */
+(function tirtil(){
+  const uzak = $('tirtil'), ic = $('icTirtil');
+  for (let i = 0; i < 120; i++) {
+    const a = i / 120 * Math.PI * 2;
+    const uzun = i % 5 === 0 ? 12 : 6;
+    const r1 = 186, r2 = 186 + uzun;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    c.setAttribute('x1', 200 + Math.cos(a) * r1); c.setAttribute('y1', 200 + Math.sin(a) * r1);
+    c.setAttribute('x2', 200 + Math.cos(a) * r2); c.setAttribute('y2', 200 + Math.sin(a) * r2);
+    c.setAttribute('stroke', 'rgba(43,224,255,.45)'); c.setAttribute('stroke-width', i % 5 === 0 ? 1.6 : .8);
+    uzak.appendChild(c);
+  }
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2;
+    const r1 = 108, r2 = i % 6 === 0 ? 118 : 113;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    c.setAttribute('x1', 200 + Math.cos(a) * r1); c.setAttribute('y1', 200 + Math.sin(a) * r1);
+    c.setAttribute('x2', 200 + Math.cos(a) * r2); c.setAttribute('y2', 200 + Math.sin(a) * r2);
+    c.setAttribute('stroke', 'rgba(255,45,120,.34)'); c.setAttribute('stroke-width', .9);
+    ic.appendChild(c);
+  }
+})();
+
+/* ---- mini halkalar: renkli, derecelendirilmiş segmentler (telefon kartındaki gibi) ---- */
+const RENK = {
+  mRam:  ['#7b5cff', '#2be0ff', '#5b8cff'],
+  mGpu:  ['#43e08a', '#ffc24e', '#ff2d78'],
+  mNvme: ['#b47cff', '#6f8cff', '#2be0ff'],
+  mAg:   ['#43e08a', '#2be0ff', '#5b8cff']
+};
+const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+/* çekirdek çubuğu rengi: mavi → sarı → turuncu → kırmızı */
+function barRenk(v) {
+  return v < 25 ? '#3a7bff' : v < 50 ? '#ffd94e' : v < 75 ? '#ff9433' : '#ff2b3d';
+}
+function renkAl(ramp, t) {
+  t = Math.max(0, Math.min(1, t));
+  const n = ramp.length - 1, i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i;
+  const a = hexRgb(ramp[i]), b = hexRgb(ramp[i + 1]);
+  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)})`;
+}
+const MINI_N = 42, MINI_BAS = 135, MINI_YAY = 270;
+function miniKur(id) {
+  const svg = $(id); if (!svg) return;
+  let s = '';
+  for (let i = 0; i < MINI_N; i++) {
+    const a = (MINI_BAS + MINI_YAY * (i / (MINI_N - 1))) * Math.PI / 180;
+    const x1 = 50 + Math.cos(a) * 37, y1 = 50 + Math.sin(a) * 37;
+    const x2 = 50 + Math.cos(a) * 45, y2 = 50 + Math.sin(a) * 45;
+    s += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"
+            stroke="rgba(150,170,220,.16)" stroke-width="3.4" stroke-linecap="round"/>`;
+  }
+  svg.innerHTML = s;
+}
+function miniGuncelle(id, oran) {
+  const svg = $(id); if (!svg) return;
+  const cizgiler = svg.children, n = cizgiler.length;
+  const dolan = Math.round(Math.max(0, Math.min(1, oran)) * n);
+  for (let i = 0; i < n; i++) {
+    cizgiler[i].setAttribute('stroke',
+      i < dolan ? renkAl(RENK[id], i / (n - 1)) : 'rgba(150,170,220,.16)');
+  }
+}
+['mRam', 'mGpu', 'mNvme', 'mAg'].forEach(miniKur);
+
+function saat() {
+  const d = new Date();
+  $('saat').textContent = d.toLocaleTimeString('tr-TR', { hour12: false });
+}
+setInterval(saat, 1000); saat();
+
+function tamEkran() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+$('tamBtn').onclick = tamEkran;
+addEventListener('keydown', (e) => {
+  if (e.key === 'f' || e.key === 'F') tamEkran();
+});
+if (new URLSearchParams(location.search).get('tam')) setTimeout(tamEkran, 300);
+
+/* imleç 3 sn hareketsizse gizle */
+let imlecZaman;
+addEventListener('mousemove', () => {
+  document.body.classList.remove('gizli');
+  clearTimeout(imlecZaman);
+  imlecZaman = setTimeout(() => document.body.classList.add('gizli'), 3000);
+});
+
+const bayt = (n) => {
+  if (!n && n !== 0) return '--';
+  const b = ['B','KB','MB','GB','TB'];
+  let i = 0; while (n >= 1024 && i < b.length - 1) { n /= 1024; i++; }
+  return n.toFixed(n < 10 ? 1 : 0) + ' ' + b[i];
+};
+
+function ciz(data) {
+  const cpu = data.cpu || {}, ram = data.ram || {}, gpu = data.gpu, sk = data.sicaklik || {};
+
+  /* merkez halka */
+  const cpuY = Math.min(100, Math.max(0, cpu.yuzde || 0));
+  const C = 2 * Math.PI * 163, Cg = 2 * Math.PI * 134;
+  $('cpuYay').setAttribute('stroke-dasharray', `${(cpuY / 100) * (C * 0.75)} ${C}`);
+  const gpuY = gpu ? Math.min(100, gpu.yuk) : 0;
+  $('gpuYay').setAttribute('stroke-dasharray', `${(gpuY / 100) * (Cg * 0.75)} ${Cg}`);
+  $('cpuYuzde').textContent = Math.round(cpuY) + '%';
+  const aci = (135 + cpuY * 2.7) * Math.PI / 180;
+  $('cpuNokta').setAttribute('cx', (200 + Math.cos(aci) * 163).toFixed(1));
+  $('cpuNokta').setAttribute('cy', (200 + Math.sin(aci) * 163).toFixed(1));
+  $('cpuSicaklik').textContent = sk.cpu != null ? Math.round(sk.cpu) + '°C' : '--';
+  $('gpuYuzde').textContent = gpu ? Math.round(gpu.yuk) + '%' : '--';
+  $('gpuEtiket').textContent = 'GPU';
+
+  /* çekirdekler */
+  const ck = cpu.cekirdekler || [];
+  const kap = $('cekirdekler');
+  if (kap.children.length !== ck.length) {
+    kap.innerHTML = ck.map((_, i) =>
+      `<div class="cekirdek"><span class="y">0%</span><div class="kolon"><i></i></div>` +
+      `<span class="ad">C${String(i + 1).padStart(2, '0')}</span></div>`).join('');
+  }
+  ck.forEach((v, i) => {
+    const el = kap.children[i];
+    if (!el) return;
+    const y = Math.max(0, Math.min(100, v));
+    const renk = barRenk(y);
+    const dolgu = el.querySelector('.kolon i');
+    dolgu.style.height = y.toFixed(0) + '%';
+    dolgu.style.background = `linear-gradient(180deg, ${renk}, ${renk}bb)`;
+    dolgu.style.boxShadow = `0 0 14px ${renk}99`;
+    const etiket = el.querySelector('.y');
+    etiket.textContent = Math.round(y) + '%';
+    etiket.style.color = y >= 25 ? renk : 'var(--soluk)';
+  });
+  $('cekirdekSayi').textContent = ck.length ? ck.length + ' ÇEKİRDEK' : '';
+  $('yuk').textContent = (cpu.yuk || []).map(n => n.toFixed(2)).join('  /  ');
+  $('mhz').textContent = cpu.mhz
+    ? Math.round(cpu.mhz.ortalama) + ' / ' + Math.round(cpu.mhz.enYuksek)
+    : '--';
+
+  /* uydular: renkli, derecelendirilmiş mini halkalar */
+  const ramY = Math.max(0, Math.min(100, ram.yuzde || 0));
+  $('ramYuzde').textContent = Math.round(ramY);
+  miniGuncelle('mRam', ramY / 100);
+  $('ramAlt').textContent = `${bayt(ram.kullanilan)} / ${bayt(ram.toplam)}`;
+
+  const gpuT = gpu && gpu.sicaklik != null ? gpu.sicaklik : null;
+  $('gpuSicaklik').textContent = gpuT != null ? Math.round(gpuT) : '--';
+  miniGuncelle('mGpu', gpuT != null ? (gpuT - 30) / 60 : 0);
+  $('gpuAlt').textContent = gpuT == null ? 'yok' : (gpuT > 80 ? 'SICAK' : gpuT > 70 ? 'yüksek' : 'normal');
+
+  const nvT = sk.nvme != null ? sk.nvme : null;
+  $('nvme').textContent = nvT != null ? Math.round(nvT) : '--';
+  miniGuncelle('mNvme', nvT != null ? (nvT - 25) / 55 : 0);
+  $('nvmeAlt').textContent = nvT == null ? 'yok' : (nvT > 70 ? 'SICAK' : 'normal');
+
+  const agIn = (data.ag ? data.ag.indirme : 0) / 1024;
+  const agOut = (data.ag ? data.ag.yukleme : 0) / 1024;
+  const agToplam = agIn + agOut;
+  $('agHiz').textContent = agToplam >= 1024 ? (agToplam / 1024).toFixed(1) : Math.round(agToplam);
+  miniGuncelle('mAg', Math.min(1, agToplam / 2000));
+  $('agAlt').textContent = `↓ ${Math.round(agIn)}  ↑ ${Math.round(agOut)}`;
+
+  /* sıcaklık panelleri */
+  const skYaz = (id, bar, v) => {
+    $(id).textContent = v != null ? Math.round(v) + '°C' : '--';
+    $(bar).style.inset = `0 ${100 - Math.max(0, Math.min(100, v || 0))}% 0 0`;
+  };
+  skYaz('sCpu', 'sCpuBar', sk.cpu);
+  skYaz('sNvme', 'sNvmeBar', sk.nvme);
+  skYaz('sWifi', 'sWifiBar', sk.wifi);
+
+  /* ağ panelleri (tam ölçek 2000 KB/s) */
+  const kb = (v) => (v || 0) / 1024;
+  $('agIn').textContent = Math.round(kb(data.ag && data.ag.indirme)) + ' KB/s';
+  $('agOut').textContent = Math.round(kb(data.ag && data.ag.yukleme)) + ' KB/s';
+  $('agInBar').style.inset = `0 ${100 - Math.min(100, kb(data.ag && data.ag.indirme) / 20)}% 0 0`;
+  $('agOutBar').style.inset = `0 ${100 - Math.min(100, kb(data.ag && data.ag.yukleme) / 20)}% 0 0`;
+
+  /* servisler */
+  const sv = data.servisler || [];
+  const kap2 = $('servisler');
+  if (kap2.children.length !== sv.length) {
+    kap2.innerHTML = sv.map(s => `<div class="servis"><span class="nokta"></span><span>${s.ad}</span></div>`).join('');
+  }
+  sv.forEach((s, i) => {
+    const el = kap2.children[i];
+    if (!el) return;
+    el.classList.toggle('kapali', !s.acik);
+    el.lastChild.textContent = s.ad;
+  });
+  $('acikSayi').textContent = sv.filter(s => s.acik).length + '/' + sv.length;
+
+  /* depolama */
+  const dk = (data.disk && data.disk.kok) || null;
+  $('diskBos').textContent = dk ? `${bayt(dk.kullanilan)} / ${bayt(dk.toplam)}` : '--';
+  $('diskBar').style.inset = `0 ${100 - (dk ? dk.yuzde : 0)}% 0 0`;
+  $('vram').textContent = gpu ? `${bayt(gpu.vram)} / ${bayt(gpu.vramToplam)}` : '--';
+  $('vramBar').style.inset = `0 ${100 - (gpu ? (gpu.vram / gpu.vramToplam) * 100 : 0)}% 0 0`;
+  $('takas').textContent = `${bayt(ram.takas ? ram.takas.kullanilan : 0)} / ${bayt(ram.takas ? ram.takas.toplam : 0)}`;
+  $('takasBar').style.inset = `0 ${100 - (ram.takas ? ram.takas.yuzde : 0)}% 0 0`;
+  $('guc').textContent = gpu ? gpu.guc.toFixed(1) + ' W' : '--';
+
+  /* çalışma süresi */
+  const s = Math.floor(data.calisma || 0);
+  $('calisma').textContent = `${Math.floor(s / 3600)}s ${Math.floor(s % 3600 / 60)}d`;
+
+  /* uyarı şeridi */
+  const uyari = [];
+  if (sk.cpu > 85) uyari.push(`İŞLEMCİ SICAK ${Math.round(sk.cpu)}°C`);
+  if (gpu && gpu.sicaklik > 80) uyari.push(`GPU SICAK ${Math.round(gpu.sicaklik)}°C`);
+  if (ram.yuzde > 90) uyari.push(`BELLEK DOLU ${Math.round(ram.yuzde)}%`);
+  if (dk && dk.yuzde > 90) uyari.push(`DİSK DOLU ${dk.yuzde}%`);
+  const kapali = sv.filter(x => !x.acik).map(x => x.ad);
+  if (kapali.length) uyari.push('KAPALI SERVİS: ' + kapali.join(' '));
+  const yazi = uyari.length ? '⚠ ' + uyari.join('   ·   ') + '   ·   ' : 'TÜM SİSTEMLER NORMAL   ·   ';
+  const serit = $('seritYazi');
+  if (serit.textContent !== yazi) serit.textContent = yazi;
+  serit.parentElement.style.color = uyari.length ? '#ffc24e' : 'rgba(67,224,138,.85)';
+  /* uyarı yoksa şerit kaymasın, sabit kalsın */
+  serit.style.animation = uyari.length ? '' : 'none';
+  serit.style.paddingLeft = uyari.length ? '100%' : '0';
+
+  /* geçmiş grafiği */
+  gecmis.push(cpuY);
+  if (gecmis.length > 80) gecmis.shift();
+  const g = $('grafik');
+  if (g && gecmis.length > 1) {
+    if (!g.querySelector('polyline')) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const alan = document.createElementNS(NS, 'polygon');
+      alan.setAttribute('fill', 'url(#gGrad)');
+      const cizgi = document.createElementNS(NS, 'polyline');
+      cizgi.setAttribute('fill', 'none');
+      cizgi.setAttribute('stroke', T.cam);
+      cizgi.setAttribute('stroke-width', '1.6');
+      cizgi.setAttribute('opacity', '.95');
+      g.append(alan, cizgi);
+    }
+    const adim = 300 / 79;
+    const noktalar = gecmis.map((v, i) => `${(i * adim).toFixed(1)},${(44 - (v / 100) * 42).toFixed(1)}`);
+    g.querySelector('polyline').setAttribute('points', noktalar.join(' '));
+    g.querySelector('polygon').setAttribute('points',
+      `0,44 ${noktalar.join(' ')} ${((gecmis.length - 1) * adim).toFixed(1)},44`);
+  }
+}
+
+/* ---------- dekoratif katman: yüzen toz + fare paralaksı ---------- */
+(function toz() {
+  const c = document.getElementById('toz');
+  const ctx = c.getContext('2d');
+  let W = 0, H = 0, parcalar = [];
+  const boyut = () => { W = c.width = innerWidth; H = c.height = innerHeight; };
+  const kur = () => {
+    parcalar = Array.from({ length: 70 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: Math.random() * 1.6 + 0.3, v: Math.random() * 0.22 + 0.05,
+      a: Math.random() * 0.5 + 0.12, f: Math.random() * Math.PI * 2
+    }));
+  };
+  boyut(); kur();
+  addEventListener('resize', () => { boyut(); kur(); });
+  let mx = 0, my = 0;
+  addEventListener('mousemove', (e) => {
+    mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5;
+  });
+  let son = 0;
+  (function donguToz(t) {
+    if (!t || t - son > 32) {          // ~30 kare/sn: monitör makineyi yormasın
+      son = t || 0;
+      ctx.clearRect(0, 0, W, H);
+      for (const p of parcalar) {
+        p.y -= p.v; p.f += 0.01;
+        if (p.y < -4) { p.y = H + 4; p.x = Math.random() * W; }
+        const d = p.r / 1.9;
+        ctx.beginPath();
+        ctx.arc(p.x + mx * 26 * d, p.y + my * 18 * d, p.r, 0, 6.2832);
+        ctx.fillStyle = `rgba(120,230,255,${(p.a * (0.6 + 0.4 * Math.sin(p.f))).toFixed(3)})`;
+        ctx.fill();
+      }
+    }
+    requestAnimationFrame(donguToz);
+  })();
+})();
+
+/* fare ile merkezde 3B eğim, zeminde kayma */
+addEventListener('mousemove', (e) => {
+  const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
+  const k = document.documentElement.style;
+  k.setProperty('--rx', (-y * 7).toFixed(2) + 'deg');
+  k.setProperty('--ry', (x * 9).toFixed(2) + 'deg');
+  const sahne = document.getElementById('sahne');
+  sahne.style.transform =
+    `translate3d(${(-x * 18).toFixed(1)}px, ${(-y * 12).toFixed(1)}px, 0) scale(1.04)`;
+});
+
+async function dongu() {
+  try {
+    const y = await fetch('/api/hud', { cache: 'no-store' });
+    if (y.ok) ciz(await y.json());
+  } catch (e) { /* sunucu yoksa sessiz */ }
+}
+dongu();
+setInterval(dongu, 1000);
+
+/* sekme arkada kalınca animasyonları durdur */
+document.addEventListener('visibilitychange', () => {
+  document.body.classList.toggle('duraklat', document.hidden);
+});
+</script>
+</body>
+</html>

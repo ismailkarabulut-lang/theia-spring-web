@@ -5,6 +5,8 @@
  */
 import express from 'express';
 import fs from 'fs';
+import net from 'net';
+import os from 'os';
 import path from 'path';
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
@@ -532,9 +534,147 @@ app.get('/bag/:kimlik', async (req, res) => {
 
 /* Tek kaynak (08.12): bu iki sayfa public/'ten sunulur. dist/'teki kopyalar bayatlıyordu
    (ekosistem haritası dist'te 07.12, public'te 08.12 durumunu gösteriyordu) → kopya tutulmaz. */
-for (const sayfa of ['theia-ekosistem.html', 'harita3d.html']) {
+for (const sayfa of ['theia-ekosistem.html', 'harita3d.html', 'sistem.html']) {
   app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
 }
+
+/* ---- /api/sistem — PC yükü (HUD ekranı). Uydurma sayı yok: kaynak okunamazsa null döner. ---- */
+let _statOnce = null, _agOnce = null, _pahali = { t: 0, d: {} };
+const _servisler = [
+  { ad: 'GATEWAY', port: 8642 }, { ad: 'NABIZ', port: 8777 },
+  { ad: 'KOKPIT', port: 8791 }, { ad: 'VOICESTUDIO', port: 3900 },
+  { ad: 'DANISMAN', port: 8792 }, { ad: 'TASARIM', port: 8790 }
+];
+
+function statOku() {
+  const satirlar = fs.readFileSync('/proc/stat', 'utf8').split('\n').filter(s => /^cpu\d*\s/.test(s));
+  return satirlar.map(s => { const p = s.trim().split(/\s+/); return { ad: p[0], v: p.slice(1, 9).map(Number) }; });
+}
+function topla(x) { return x.slice(0, 8).reduce((a, b) => a + b, 0); }
+function yuzde(eski, yeni) {
+  const dT = topla(yeni) - topla(eski);
+  const dB = (yeni[3] + yeni[4]) - (eski[3] + eski[4]);   // idle + iowait
+  if (dT <= 0) return 0;
+  return Math.max(0, Math.min(100, (1 - dB / dT) * 100));
+}
+function agOku() {
+  const satirlar = fs.readFileSync('/proc/net/dev', 'utf8').split('\n')
+    .filter(s => s.includes(':') && !s.trim().startsWith('lo:'));
+  let al = 0, ver = 0;
+  for (const s of satirlar) {
+    const p = s.split(':')[1].trim().split(/\s+/).map(Number);
+    al += p[0]; ver += p[8];
+  }
+  return { t: Date.now(), al, ver };
+}
+function memOku() {
+  const h = {};
+  for (const s of fs.readFileSync('/proc/meminfo', 'utf8').split('\n')) {
+    const m = s.match(/^(\w+):\s+(\d+)/); if (m) h[m[1]] = Number(m[2]) * 1024;
+  }
+  const toplam = h.MemTotal || 0;
+  const kullanilan = toplam - (h.MemAvailable || 0);
+  const tToplam = h.SwapTotal || 0, tKullanilan = tToplam - (h.SwapFree || 0);
+  return {
+    toplam, kullanilan, yuzde: toplam ? kullanilan / toplam * 100 : 0,
+    takas: { toplam: tToplam, kullanilan: tKullanilan, yuzde: tToplam ? tKullanilan / tToplam * 100 : 0 }
+  };
+}
+function mhzOku() {
+  try {
+    const d = fs.readFileSync('/proc/cpuinfo', 'utf8').match(/cpu MHz\s*:\s*([\d.]+)/g) || [];
+    const s = d.map(x => Number(x.split(':')[1]));
+    if (!s.length) return null;
+    return { ortalama: s.reduce((a, b) => a + b, 0) / s.length, enYuksek: Math.max(...s) };
+  } catch { return null; }
+}
+
+async function pahaliOku() {
+  if (Date.now() - _pahali.t < 2500) return _pahali.d;
+  const d = { sicaklik: {}, gpu: null, disk: {} };
+  try {
+    const { stdout } = await execFileP('sensors', ['-j'], { timeout: 4000 });
+    const j = JSON.parse(stdout);
+    for (const [cip, ic] of Object.entries(j)) {
+      if (ic.Tctl) d.sicaklik.cpu = ic.Tctl.temp1_input ?? null;
+      if (ic.Composite) d.sicaklik.nvme = ic.Composite.temp1_input ?? null;
+      if (ic.temp1 && cip.includes('mt7921')) d.sicaklik.wifi = ic.temp1.temp1_input ?? null;
+    }
+  } catch { /* sensör yok */ }
+  try {
+    const { stdout } = await execFileP('nvidia-smi',
+      ['--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw',
+       '--format=csv,noheader,nounits'], { timeout: 4000 });
+    const p = stdout.trim().split(',').map(s => Number(s.trim()));
+    if (p.length >= 5 && p.every(n => !Number.isNaN(n))) {
+      d.gpu = { yuk: p[0], sicaklik: p[1], vram: p[2] * 1048576, vramToplam: p[3] * 1048576, guc: p[4] };
+    }
+  } catch { /* nvidia yok */ }
+  try {
+    const { stdout } = await execFileP('df', ['-B1', '--output=source,size,used,pcent,target', '/', '/home'], { timeout: 4000 });
+    for (const satir of stdout.trim().split('\n').slice(1)) {
+      const p = satir.trim().split(/\s+/);
+      if (p.length < 5) continue;
+      const kayit = { toplam: Number(p[1]), kullanilan: Number(p[2]), yuzde: Number(String(p[3]).replace('%', '')) };
+      if (p[4] === '/') d.disk.kok = kayit; else if (p[4] === '/home') d.disk.ev = kayit;
+    }
+  } catch { /* df yok */ }
+  _pahali = { t: Date.now(), d };
+  return d;
+}
+function portAcik(port) {
+  return new Promise((coz) => {
+    const s = new net.Socket();
+    const bitir = (v) => { try { s.destroy(); } catch { /* yok say */ } coz(v); };
+    s.setTimeout(300);
+    s.once('connect', () => bitir(true));
+    s.once('timeout', () => bitir(false));
+    s.once('error', () => bitir(false));
+    s.connect(port, '127.0.0.1');
+  });
+}
+
+app.get('/api/hud', async (req, res) => {
+  try {
+    const simdi = statOku();
+    const once = _statOnce;
+    _statOnce = simdi;
+    let cekirdekler = [];
+    let cpuYuzde = 0;
+    if (once) {
+      const eski = Object.fromEntries(once.map(x => [x.ad, x.v]));
+      cekirdekler = simdi.filter(x => x.ad !== 'cpu').map(x => yuzde(eski[x.ad] || x.v, x.v));
+      if (eski.cpu) cpuYuzde = yuzde(eski.cpu, simdi[0].v);
+    }
+    const agSimdi = agOku();
+    let ag = { indirme: 0, yukleme: 0 };
+    if (_agOnce) {
+      const dt = (agSimdi.t - _agOnce.t) / 1000;
+      if (dt > 0) ag = {
+        indirme: Math.max(0, (agSimdi.al - _agOnce.al) / dt),
+        yukleme: Math.max(0, (agSimdi.ver - _agOnce.ver) / dt)
+      };
+    }
+    _agOnce = agSimdi;
+    const pahali = await pahaliOku();
+    const servisler = await Promise.all(_servisler.map(async s => ({ ad: s.ad, port: s.port, acik: await portAcik(s.port) })));
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      zaman: Date.now(),
+      cpu: { yuzde: cpuYuzde, cekirdekler, sayi: cekirdekler.length, yuk: os.loadavg(), mhz: mhzOku() },
+      ram: memOku(),
+      disk: pahali.disk,
+      sicaklik: pahali.sicaklik,
+      gpu: pahali.gpu,
+      ag,
+      servisler,
+      calisma: os.uptime(),
+      ilk: !once
+    });
+  } catch (e) {
+    res.status(500).json({ hata: String((e && e.message) || e) });
+  }
+});
 
 app.use(express.static(path.join(KOK, 'dist')));
 
