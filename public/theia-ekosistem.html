@@ -34,7 +34,7 @@
   .grup text{fill:rgba(230,237,247,.42);font-size:13px;letter-spacing:2.4px;font-weight:600}
 
   /* ---- bağ ---- */
-  .bag{fill:none;stroke-width:1.8;opacity:.8;vector-effect:non-scaling-stroke}
+  .bag{fill:none;stroke-width:1.5;opacity:.34;vector-effect:non-scaling-stroke}
   .bag.veri{stroke:#2BD9C3}
   .bag.komut{stroke:#6C8CFF}
   .bag.ses{stroke:#FF7A59}
@@ -78,6 +78,30 @@
   #panel .cip{background:#0E1219;border:1px solid var(--cizgi);border-radius:7px;padding:3px 7px;
     font-size:11px;color:#AFBDD0;cursor:pointer}
   #panel .cip:hover{border-color:#3A475C;color:#fff}
+
+  /* ---- canlı katman (nabız /pulse) ---- */
+  .dugum .durum{pointer-events:none}
+  .dugum .durum text{fill:#8A97AB;font-size:9px;letter-spacing:.3px}
+  .akis{fill:none;stroke-width:3.4;stroke-linecap:round;stroke-dasharray:11 15;opacity:1;
+    animation:akisKay 1.5s linear infinite;vector-effect:non-scaling-stroke;pointer-events:none}
+  .akis.akis-veri{stroke:#2BD9C3}
+  .akis.akis-komut{stroke:#6C8CFF}
+  .akis.akis-ses{stroke:#FF7A59}
+  .akis.akis-medya{stroke:#B47CFF}
+  .akis.akis-zaman{stroke:#4FB477}
+  .akis.akis-kullanici{stroke:#F2C14E}
+  .akis.akis-ic{stroke:#3A475C}
+  .akis.hizli{animation-duration:.7s}
+  .akis.yavas{animation-duration:3.4s}
+  .akis.kapali{opacity:.05;animation:none}
+  @keyframes akisKay{to{stroke-dashoffset:-52}}
+  #canli{margin-left:12px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--soluk);
+    border:1px solid var(--cizgi);border-radius:9px;padding:5px 10px;background:#0E1219}
+  #canli i{width:8px;height:8px;border-radius:50%;background:#4FB477;box-shadow:0 0 9px #4FB477;
+    animation:nefes 2.4s ease-in-out infinite}
+  #canli.hata i{background:#FF5C7A;box-shadow:0 0 9px #FF5C7A}
+  #canli.olu i{background:#5A6579;box-shadow:none;animation:none}
+  @keyframes nefes{50%{opacity:.35}}
 </style>
 </head>
 <body>
@@ -97,6 +121,7 @@
   <button class="dugme" id="yakin">+</button>
   <button class="dugme" id="uzak">−</button>
   <div id="sayac"></div>
+  <div id="canli"><i></i><span>canlı veri bekleniyor…</span></div>
 </div>
 
 <div id="lejant">
@@ -106,6 +131,7 @@
   <div><i style="background:#FF7A59"></i>ses</div>
   <div><i style="background:#B47CFF"></i>medya / üretim</div>
   <div><i style="background:#4FB477"></i>zamanlanmış</div>
+  <div style="margin-top:6px;color:#B7C4D6">akan kesikli çizgi = <b>canlı akış</b> (nabız /pulse)</div>
 </div>
 
 <aside id="panel"><button class="kapat" onclick="panelKapat()">✕</button><div id="panel-ic"></div></aside>
@@ -464,6 +490,23 @@ let secili = null;
 const YUK = {};
 DUGUMLER.forEach(d => YUK[d.id] = d);
 
+/* ---------- canlı katman durumu (nabız /pulse) ---------- */
+let AKISLAR = [];        // {a,b,el} — her ciz()'de yeniden kurulur
+let CANLI_REF = {};      // düğüm id → {daire, yazi}
+let DURUM = {};          // düğüm id → {s, ms}
+/* Ekosistem düğümü → nabız /pulse anahtarı. Yalnız ANLAMI net olanlar eşlendi;
+   eşlenmeyen düğümde "canlı veri yok" yazar — uydurma yeşil gösterme yok. */
+const KANAL = {
+  "patron": "kaptan", "kokpit": "laptop", "kokpit-harita": "map", "kokpit-koruyucu": "screens",
+  "spring": "spring", "spring-sohbet": "stream", "spring-ekranlar": "screens", "spring-ses": "tts",
+  "spring-erisim": "mainact", "spring-veri": "room",
+  "nabiz": "__kendisi", "nabiz-komut": "tg",
+  "tailscale": "tailscale",
+  "hermes": "hermes", "state-db": "state", "hindsight": "db", "yerel-bellek": "memory",
+  "danisman": "persona", "ses-yon": "tts",
+  "z-zamanlayici": "timer", "z-plan": "timer", "z-nabiz-alarm": "timer",
+};
+
 function el(ad, nit, ana) {
   const e = document.createElementNS(NS, ad);
   for (const x in (nit || {})) e.setAttribute(x, nit[x]);
@@ -524,6 +567,8 @@ function yerles() {
 function ciz() {
   yerles();
   dunya.innerHTML = "";
+  AKISLAR = [];
+  CANLI_REF = {};
 
   // grup bölgeleri
   GRUPLAR.forEach(g => {
@@ -548,6 +593,11 @@ function ciz() {
       class: "bag " + b.tur, "marker-end": "url(#ok)"});
     p.appendChild(Object.assign(document.createElementNS(NS, "title"), {textContent: b.et || b.tur}));
     dunya.appendChild(p);
+
+    /* akış izi: bağın üzerinde kayan kesikli çizgi (canlı katman hızını ayarlar) */
+    const akis = el("path", {d: p.getAttribute("d"), class: "akis akis-" + b.tur});
+    dunya.appendChild(akis);
+    AKISLAR.push({a: b.a, b: b.b, el: akis});
   });
 
   // düğümler
@@ -557,6 +607,14 @@ function ciz() {
     g.appendChild(el("rect", {class: "serit", x: 0, y: 10, width: 3.5, height: d.h - 20, rx: 2, fill: d.renk}));
     g.appendChild(yazi(14, 22, "ad", d.ad));
     g.appendChild(yazi(14, 37, "rol", d.rol));
+
+    /* canlı durum: sağ üstte nokta + gecikme/etiket */
+    const daire = el("circle", {cx: d.w - 16, cy: 17, r: 4.6, fill: "#39445A"});
+    const dYazi = yazi(d.w - 27, 20, "rol", "");
+    dYazi.setAttribute("text-anchor", "end");
+    const durumG = el("g", {class: "durum"}, [daire, dYazi]);
+    g.appendChild(durumG);
+    CANLI_REF[d.id] = {daire, yazi: dYazi};
 
     const gen = Math.floor(d.w / 6.6);
     let y = 52;
@@ -632,8 +690,25 @@ function sec(id) {
     <div class="p-alan"><b>Veriyi nereden alır</b>${d.veri}</div>
     <div class="p-alan"><b>Nasıl işler</b>${d.isle}</div>
     <div class="p-alan"><b>Çıktı</b>${d.cikti}</div>
+    <div class="p-alan"><b>Canlı durum</b><span id="p-canli">—</span></div>
     <div class="p-alan"><b>Bağlantılar</b><div class="bag-liste">${ilgili || "<i>bağ yok</i>"}</div></div>`;
   panel.classList.add("acik");
+  panelCanliYaz();     // panel açılır açılmaz son ölçümü yaz
+}
+
+/* panel açıkken canlı durumu tazele */
+function panelCanliYaz() {
+  const hedef = document.getElementById("p-canli");
+  if (!hedef) return;
+  if (!secili) { hedef.textContent = "—"; return; }
+  const s = DURUM[secili];
+  const anahtar = KANAL[secili];
+  const ad = !anahtar ? "bu düğüm için canlı ölçüm yok"
+    : anahtar === "__kendisi" ? "nabız sunucusunun kendisi · ok"
+    : !s ? "veri yok"
+    : (s.s === "ok" ? "ok" : s.s === "err" ? "HATA" : s.s) + (s.ms > 0 ? " · " + s.ms + " ms" : "");
+  const renk = !s ? "#8A97AB" : durumRengi(s.s);
+  hedef.innerHTML = `<span style="color:${renk};font-weight:600">${ad}</span>`;
 }
 function panelKapat() {
   panel.classList.remove("acik");
@@ -686,6 +761,80 @@ window.addEventListener("resize", sigdir);
 
 ciz();
 sigdir();
+
+/* =========================================================================
+   CANLI KATMAN — nabız /pulse → kokpit /api/ekosistem (2 sn'de bir)
+   Düğümde renkli nokta + gecikme; bağda kayan akış izi. Veri yoksa "veri yok".
+   ========================================================================= */
+function durumRengi(s) {
+  if (s === "ok") return "#4FB477";
+  if (s === "warn") return "#F2C14E";
+  if (s === "err") return "#FF5C7A";
+  return "#5A6579";
+}
+
+function canliUygula(v) {
+  const n = (v && v.nabiz && v.nabiz.nodes) || null;
+  const kutu = document.getElementById("canli");
+  const yaziEl = kutu.querySelector("span");
+  if (!n) {
+    kutu.classList.add("hata");
+    yaziEl.textContent = "nabız okunamadı · " + ((v && v.hata) || "bilinmeyen hata");
+    DURUM = {};
+    Object.values(CANLI_REF).forEach(r => { r.daire.setAttribute("fill", "#5A6579"); r.yazi.textContent = ""; });
+    AKISLAR.forEach(k => k.el.classList.add("kapali"));
+    return;
+  }
+  kutu.classList.remove("hata", "olu");
+  let hata = 0, gecikme = 0, olcen = 0;
+  DURUM = {};
+  DUGUMLER.forEach(d => {
+    const ref = CANLI_REF[d.id];
+    if (!ref) return;
+    const anahtar = KANAL[d.id];
+    if (!anahtar) { ref.daire.setAttribute("fill", "#39445A"); ref.yazi.textContent = ""; return; }
+    if (anahtar === "__kendisi") {
+      DURUM[d.id] = {s: "ok", ms: 0};
+      ref.daire.setAttribute("fill", durumRengi("ok"));
+      ref.yazi.textContent = "canlı";
+      return;
+    }
+    const p = n[anahtar];
+    if (!p) { ref.daire.setAttribute("fill", "#5A6579"); ref.yazi.textContent = "veri yok"; return; }
+    DURUM[d.id] = {s: p.s, ms: p.ms || 0};
+    ref.daire.setAttribute("fill", durumRengi(p.s));
+    ref.yazi.textContent = p.s === "ok" ? (p.ms > 0 ? p.ms + " ms" : "ok")
+                        : (p.s === "err" ? "hata" : p.s);
+    if (p.s === "err") hata++;
+    gecikme += p.ms || 0; olcen++;
+  });
+
+  /* akış izleri: uçlardan biri hatalıysa söner; gecikme küçükse hızlanır */
+  AKISLAR.forEach(k => {
+    const a = DURUM[k.a], b = DURUM[k.b];
+    const olu = (a && a.s === "err") || (b && b.s === "err");
+    k.el.classList.toggle("kapali", !!olu);
+    const ms = Math.max((a && a.ms) || 0, (b && b.ms) || 0);
+    k.el.classList.toggle("hizli", ms > 0 && ms < 6);
+    k.el.classList.toggle("yavas", ms >= 40);
+  });
+
+  const saat = new Date().toLocaleTimeString("tr-TR", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+  yaziEl.textContent = "NABIZ " + (v.nabiz.node_sayisi || 0) + " düğüm · " +
+    (hata ? hata + " hata" : "hata yok") + " · ort " + (olcen ? Math.round(gecikme / olcen) : 0) + " ms · " + saat;
+  panelCanliYaz();
+}
+
+async function canliDongu() {
+  try {
+    const r = await fetch("/api/ekosistem", {cache: "no-store"});
+    canliUygula(await r.json());
+  } catch (e) {
+    canliUygula({nabiz: null, hata: "kokpit sunucusuna ulaşılamadı"});
+  }
+}
+canliDongu();
+setInterval(canliDongu, 2000);
 </script>
 </body>
 </html>

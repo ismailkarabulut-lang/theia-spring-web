@@ -5,6 +5,7 @@
  */
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import net from 'net';
 import os from 'os';
 import path from 'path';
@@ -673,6 +674,38 @@ app.get('/api/hud', async (req, res) => {
     });
   } catch (e) {
     res.status(500).json({ hata: String((e && e.message) || e) });
+  }
+});
+
+/* /api/ekosistem — ekosistem haritası için CANLI veri.
+   Kaynak: nabız /pulse (127.0.0.1:8777). Tarayıcı :8777'ye CORS'suz gidemez,
+   bu yüzden sunucu içinden okunur. Ölçülemezse "hata" alanı dolar; sayı uydurulmaz. */
+let _ekoCache = { t: 0, veri: null };
+function pulseOku() {
+  return new Promise((cozum, red) => {
+    const istek = http.get({ host: '127.0.0.1', port: 8777, path: '/pulse', timeout: 1500 }, r => {
+      let g = '';
+      r.setEncoding('utf8');
+      r.on('data', p => { g += p; });
+      r.on('end', () => { try { cozum(JSON.parse(g)); } catch (e) { red(e); } });
+    });
+    istek.on('timeout', () => istek.destroy(new Error('nabız yanıt vermedi (1500 ms)')));
+    istek.on('error', red);
+  });
+}
+
+app.get('/api/ekosistem', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const simdi = Date.now();
+  if (_ekoCache.veri && simdi - _ekoCache.t < 1500) return res.json(_ekoCache.veri);
+  try {
+    const p = await pulseOku();
+    const veri = { kaynak: 'nabiz/pulse', zaman: new Date().toISOString(), nabiz: p, hata: null };
+    _ekoCache = { t: simdi, veri };
+    return res.json(veri);
+  } catch (e) {
+    return res.json({ kaynak: 'nabiz/pulse', zaman: new Date().toISOString(), nabiz: null,
+                      hata: String((e && e.message) || e) });
   }
 });
 
