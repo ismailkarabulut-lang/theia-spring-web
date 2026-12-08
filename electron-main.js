@@ -94,7 +94,23 @@ function pencereAc() {
     },
   });
 
-  pencereRef.once('ready-to-show', () => pencereRef.show());
+  pencereRef.once('ready-to-show', () => {
+    pencereRef.show();
+    pencereRef.focus();
+    pencereRef.moveTop();
+  });
+  /* 09.12 ölçümü: masaüstü ikonundan açılınca pencere OLUŞUYOR ama öne gelmiyor
+     (Telegram'ın arkasında kalıyordu). Xwayland odağı vermiyor → kısa bir öne-alma dürtmesi. */
+  pencereRef.webContents.on('did-finish-load', () => {
+    try {
+      pencereRef.setAlwaysOnTop(true);
+      pencereRef.show();
+      pencereRef.focus();
+      setTimeout(() => {
+        try { pencereRef.setAlwaysOnTop(false); pencereRef.focus(); } catch { /* pencere kapanmış olabilir */ }
+      }, 1200);
+    } catch { /* yoksay */ }
+  });
   pencereRef.on('closed', () => {
     pencereRef = null;
   });
