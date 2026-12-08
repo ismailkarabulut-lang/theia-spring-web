@@ -355,16 +355,17 @@ app.get('/api/olaylar', async (_req, res) => {
   });
 });
 
-// ---- /api/tts — melez ses hattı (ses-yonlendir.py) ----
-// Kural tek yerde: 200-1000 karakter -> ElevenLabs (Patron'un sesi), dışı -> Emel.
-// Aylık tavan ve hata düşüşü de script'in içinde; burada yalnız köprü var.
+// ---- /api/tts — ses hattı (ses-yonlendir.py) ----
+// 08.12: ses her uygulamada VoiceStudio'nun o anki varsayılan sesiyle üretilir.
+// Kokpit metne etiket eklemez; aylık tavan, hata düşüşü ve motor seçimi script'in içinde.
 const SES_SCRIPT = path.join(process.env.HOME || '/home/ismail', '.hermes', 'scripts', 'ses-yonlendir.py');
 const SES_TMP = path.join(process.env.HOME || '/home/ismail', '.hermes', 'cache', 'scratch');
+// Soğuk açılış payı: VoiceStudio kapalıysa açılış + model yükleme süresi de bu bütçenin içinde.
+const SES_ZAMAN_ASIMI = 260000;
 
 app.post('/api/tts', async (req, res) => {
-  /* Patron 29.11 ("sakın alev olmasın işin içinde"): kokpiten gelen seslendirme YALNIZ Emel.
-     Metin ne içerirse içersin [ALEV]/[ELEVEN] işareti sunucuya ulaşmaz; işaret temizlenir,
-     böylece ses-yonlendir.py'nin premium dalı bu uçtan tetiklenemez. */
+  /* Metne [ALEV]/[ELEVEN]/[EMEL] gibi ses etiketi sokulmaz: işaret temizlenir, böylece
+     motor seçimi tek yerden (ses-yonlendir.py → VoiceStudio varsayılan ses) yapılır. */
   const metin = String((req.body && req.body.text) || '')
     .replace(/\[\s*(alev|eleven)\s*\]/gi, '')
     .slice(0, 2000).trim();
@@ -375,7 +376,7 @@ app.post('/api/tts', async (req, res) => {
   const cikti = path.join(SES_TMP, `tts-${damga}.mp3`);
   try {
     fs.writeFileSync(giris, metin, 'utf8');
-    const { stdout } = await execFileP('python3', [SES_SCRIPT, giris, cikti], { timeout: 200000 });
+    const { stdout } = await execFileP('python3', [SES_SCRIPT, giris, cikti], { timeout: SES_ZAMAN_ASIMI });
     const ses = fs.readFileSync(cikti);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Content-Length', String(ses.length));
@@ -528,6 +529,12 @@ app.get('/bag/:kimlik', async (req, res) => {
     res.status(500).json({ hata: String((e && e.message) || e).slice(0, 200) });
   }
 });
+
+/* Tek kaynak (08.12): bu iki sayfa public/'ten sunulur. dist/'teki kopyalar bayatlıyordu
+   (ekosistem haritası dist'te 07.12, public'te 08.12 durumunu gösteriyordu) → kopya tutulmaz. */
+for (const sayfa of ['theia-ekosistem.html', 'harita3d.html']) {
+  app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
+}
 
 app.use(express.static(path.join(KOK, 'dist')));
 
