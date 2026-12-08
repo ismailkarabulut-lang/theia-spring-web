@@ -625,20 +625,45 @@ function agacYerlesim() {
   pos = {};
   Object.keys(xler).forEach(id => {
     const sx = sapma(id) - 0.5;
-    const k = KONUM[id];                   // elle taşınmış konum varsa o kazanır
-    pos[id] = k
-      ? new THREE.Vector3(k[0], k[1], k[2])
-      : new THREE.Vector3(
-          xler[id] - orta + sx * 0.9,
-          (derinlik / 2 - seviye[id]) * AGAC_DY + sx * 0.5,
-          (sapma(id + 'z') - 0.5) * 2.2
-        );
+    const agac = new THREE.Vector3(
+      xler[id] - orta + sx * 0.9,
+      (derinlik / 2 - seviye[id]) * AGAC_DY + sx * 0.5,
+      (sapma(id + 'z') - 0.5) * 2.2
+    );
+    /* Elle taşınmış konum YALNIZ ağaç konumuna yakınsa uygulanır (09.12):
+       eski sürümlerden kalan uzak kayıtlar (x -260…206) haritayı ekrandan
+       taşırıyordu. Uzak kayıt = bayat kayıt → yok sayılır. */
+    const k = KONUM[id];
+    const yakin = k && new THREE.Vector3(k[0], k[1], k[2]).distanceTo(agac) <= 25;
+    pos[id] = yakin ? new THREE.Vector3(k[0], k[1], k[2]) : agac;
   });
   window.__agac = { kok: KOK, seviye, disarida };
 
   /* DİKEY YAYILMA: harita çok yassıydı (içerik 464 px, alan 553 px) — dikeyde ger.
      Konumlar sunucuda gerilmemiş hâliyle durur; kaydederken geri bölünür. */
   Object.keys(pos).forEach(id => { pos[id].y *= DY_OLCEK; });
+
+  /* SIĞDIRMA (09.12): ağaç bazen görünür alandan taşıyordu (düğümler ekran dışı).
+     Yerleşimi kendi merkezine çekip görünür alana ölçekle. */
+  cerceveyeSigdir();
+}
+
+function cerceveyeSigdir() {
+  const xs = Object.values(pos).map(p => p.x);
+  const ys = Object.values(pos).map(p => p.y);
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const gw = Math.max(1, Math.max(...xs) - Math.min(...xs));
+  const gh = Math.max(1, Math.max(...ys) - Math.min(...ys));
+  const gorW = 86 * 0.82;                                   // görünür genişlik ~86 birim
+  const gorH = (86 / Math.max(0.75, Cam.aspect)) * 0.80;    // görünür yükseklik
+  /* Yatay ve dikey AYRI ölçeklenir: geniş ekranda ağaç yatayda da açılsın,
+     dar ekranda dikeyde sığsın (tek ölçek kullanınca geniş ekranda ortada sıkışıyordu). */
+  const kx = Math.min(gorW / gw, 2.6);
+  const ky = Math.min(gorH / gh, 2.6);
+  Object.values(pos).forEach(p => { p.x = (p.x - cx) * kx; p.y = (p.y - cy) * ky; });
+  window.__sigdir = { kx: +kx.toFixed(3), ky: +ky.toFixed(3), gw: +gw.toFixed(1), gh: +gh.toFixed(1),
+                      hedef: [+gorW.toFixed(1), +gorH.toFixed(1)], oran: +Cam.aspect.toFixed(2) };
 }
 
 function layout() {
