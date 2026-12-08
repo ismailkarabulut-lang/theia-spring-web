@@ -11,6 +11,17 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const KOK = path.dirname(fileURLToPath(import.meta.url));
+
+/* 08.12: açılışta 'GPU process isn't usable' ile FATAL çöküyordu (ölçüldü:
+   error_code=1002, SIGTRAP). Arayüz CSS/SVG — yazılım çizimi yeterli. */
+// app.disableHardwareAcceleration();  // GEÇİCİ KAPALI: 3B haritayı (WebGL) öldürüyor
+
+/* 08.12: KDE/Wayland oturumunda pencere hiç görünmüyordu — süreç ayaktaydı, sayfa
+   yükleniyordu (başlık: Cognitive Cockpit) ama ekranda pencere yoktu. X11 (Xwayland)
+   ile pencere geliyor: ölçüm 1440x900+240+63 'Cognitive Cockpit'. */
+/* NOT (ölçüldü): appendSwitch('ozone-platform') işe YARAMIYOR — pencere yine gelmiyor
+   (xwininfo'da yok). Etkili yol komut satırı argümanı; başlatıcı betik onu veriyor:
+   ~/araclar/kokpit-baslat.sh --ozone-platform=x11 */
 const PORT = Number(process.env.THEIA_WEB_PORT || 8791);
 const ADRES = `http://127.0.0.1:${PORT}`;
 
