@@ -6,7 +6,7 @@ import { Bicim } from './Bicim';
  * İÇ SES — Kaptan 2.0
  * Tasarım kuralı (Patron 29.11): üstte doğal akış, altta bilgi alanı.
  * Düşünce akışı DeepSeek'in reasoning_content'i; canlı akar, katlanabilir.
- * Ses yok — yazılı. Backend: danisan-servisi.py (:8792, SSE).
+ * Ses yok — yazılı. Backend: stt-sunucu.py (:8792).
  */
 
 const UC = 'http://127.0.0.1:8792';
