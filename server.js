@@ -131,6 +131,33 @@ async function servisDurumlari() {
 const app = express();
 app.use(express.json({ limit: '256kb' }));
 
+/* ---- ERİŞİM SAYACI (09.12, kırpma ölçümü — 14 gün) -------------------------
+   Yalnız YOL + SAYI tutulur: IP, gövde, kimlik, saat yazılmaz.
+   data/erisim-sayac.json: { "<METOT> <normalize yol>": sayı }
+   Ömür: 14 gün; sonra okunur ve silinir (yeni servis/parça değil, geçici ölçüm). */
+const SAYAC_DOSYA = path.join(KOK, 'data', 'erisim-sayac.json');
+let ERISIM = {};
+try {
+  if (fs.existsSync(SAYAC_DOSYA)) ERISIM = JSON.parse(fs.readFileSync(SAYAC_DOSYA, 'utf8')) || {};
+} catch { ERISIM = {}; }
+function sayacYaz() {
+  try {
+    fs.mkdirSync(path.dirname(SAYAC_DOSYA), { recursive: true });
+    fs.writeFileSync(SAYAC_DOSYA, JSON.stringify(ERISIM, null, 1));
+  } catch { /* yazamazsa sessiz geç — ölçüm sunucuyu düşürmesin */ }
+}
+function yolNorm(p) {
+  return String(p).split('?')[0].replace(/\/[0-9a-f]{8,}/gi, '/:id').replace(/\/\d+/g, '/:n');
+}
+app.use((req, _res, next) => {
+  try { const k = req.method + ' ' + yolNorm(req.path); ERISIM[k] = (ERISIM[k] || 0) + 1; } catch { /* yut */ }
+  next();
+});
+setInterval(sayacYaz, 60000).unref();
+process.on('exit', sayacYaz);
+process.on('SIGTERM', () => { sayacYaz(); process.exit(0); });
+/* -------------------------------------------------------------------------- */
+
 /* ---- gateway anahtarı: ~/.hermes/.env içinden, hiçbir yere yazdırılmaz ---- */
 function gatewayAnahtari() {
   try {
