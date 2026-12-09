@@ -23,7 +23,9 @@ const KOK = path.dirname(fileURLToPath(import.meta.url));
    (xwininfo'da yok). Etkili yol komut satırı argümanı; başlatıcı betik onu veriyor:
    ~/araclar/kokpit-baslat.sh --ozone-platform=x11 */
 const PORT = Number(process.env.THEIA_WEB_PORT || 8791);
-const ADRES = `http://127.0.0.1:${PORT}`;
+/* Ölçüm için adres geçersiz kılınabilir (09.12): THEIA_ADRES=…/sistem.html gibi.
+   Verilmezse davranış aynı: kök adres. */
+const ADRES = process.env.THEIA_ADRES || `http://127.0.0.1:${PORT}`;
 
 /* Dahili mikrofonun analog kazancı %100'deyken ses karta girerken doyuyor (ölçüm 19.11:
    sessiz odada bile tepe 0 dB, kayıtlarda binlerce kırpık örnek). PulseAudio/ALSA bir
