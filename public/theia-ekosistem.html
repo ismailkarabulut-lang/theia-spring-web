@@ -62,6 +62,13 @@
     border:1px solid var(--cizgi);border-radius:12px;padding:10px 12px;font-size:11.5px;
     color:var(--soluk);z-index:5;line-height:1.7}
   #lejant i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+  /* 09.12: lejant 14 düğümün üstünü örtüyordu (getBoundingClientRect kesişim ölçümü).
+     Varsayılan kapalı; tıklayınca açılır, tercih localStorage'da kalır. */
+  #lejant{cursor:pointer;user-select:none}
+  #lejant .lj-bas{color:var(--yazi);font-size:10.5px;letter-spacing:.09em;opacity:.7}
+  #lejant.kapali{padding:6px 11px;line-height:1.2}
+  #lejant.kapali>div:not(.lj-bas){display:none}
+  #lejant:not(.kapali) .lj-bas{margin-bottom:3px}
 
   #panel{position:fixed;top:64px;right:18px;width:340px;max-height:calc(100% - 96px);overflow:auto;
     background:rgba(18,22,31,.97);border:1px solid var(--cizgi);border-radius:14px;padding:16px;
@@ -124,7 +131,8 @@
   <div id="canli"><i></i><span>canlı veri bekleniyor…</span></div>
 </div>
 
-<div id="lejant">
+<div id="lejant" class="kapali" title="lejant · aç/kapat">
+  <div class="lj-bas">LEJANT</div>
   <div><i style="background:#F2C14E"></i>kullanıcı / karar</div>
   <div><i style="background:#2BD9C3"></i>veri akışı</div>
   <div><i style="background:#6C8CFF"></i>komut</div>
@@ -162,7 +170,7 @@ const DUGUMLER = [
    cikti:"Karar · onay · düzeltme · yeni iş tarifi."},
 
   /* ---------- KOKPİT ---------- */
-  {id:"kokpit", ad:"KOKPİT", grup:"g-arayuz", x:90, y:230, w:330, renk:"#2BD9C3", rol:"arayüz · PC",
+  {id:"kokpit", ad:"KOKPİT", grup:"g-arayuz", renk:"#2BD9C3", rol:"arayüz · PC",
    ozet:"PC'deki Theia",
    nedir:"PC'de çalışan Theia. ~/projeler/theia-spring-web · node · :8791 (server.js 718 satır).",
    ise:"Masaüstü arayüzü: harita, ekran koruyucu, canlı durum. PC'ye aittir, telefondan erişime açılmaz.",
@@ -170,7 +178,7 @@ const DUGUMLER = [
    isle:"Statik sayfaları sunar, harita konumlarını kaydeder (POST /api/harita/konumlar).",
    cikti:"Tarayıcıda/Electron'da canlı sahne."},
 
-  {id:"kokpit-harita", ad:"HARİTA 3D", grup:"g-arayuz", x:470, y:230, w:300, renk:"#2BD9C3", rol:"ekran · kokpit",
+  {id:"kokpit-harita", ad:"HARİTA 3D", grup:"g-arayuz", renk:"#2BD9C3", rol:"ekran · kokpit",
    ozet:"düğüm + bağ grafiği",
    nedir:"public/harita3d.html — kokpitin düğüm/bağ haritası.",
    ise:"Sistemin canlı topolojisini gösterir: düğümler nabızla yeşile/sarıya döner.",
@@ -178,7 +186,7 @@ const DUGUMLER = [
    isle:"Yerleşim AGAC=true: kök PATRON, iki kol masaüstü/telefon. Düğüm kimliği nabız anahtarıyla eşleşmeli.",
    cikti:"Renkli canlı durum; tıklayınca düğüm bilgisi."},
 
-  {id:"kokpit-koruyucu", ad:"EKRAN KORUYUCU", grup:"g-arayuz", x:470, y:400, w:300, renk:"#2BD9C3", rol:"ekran · kokpit",
+  {id:"kokpit-koruyucu", ad:"EKRAN KORUYUCU", grup:"g-arayuz", renk:"#2BD9C3", rol:"ekran · kokpit",
    ozet:"matrix yağmuru",
    nedir:"public/ekran-koruyucu.html; telefonda MatrixScreensaver.kt karşılığı.",
    ise:"Boşta görsel; 10 katmanlı derinlik, renkli akış.",
@@ -187,7 +195,7 @@ const DUGUMLER = [
    cikti:"Ekranda akan matris."},
 
   /* ---------- SPRING ---------- */
-  {id:"spring", ad:"SPRING", grup:"g-arayuz", x:90, y:590, w:330, renk:"#2BD9C3", rol:"ürün · telefon",
+  {id:"spring", ad:"SPRING", grup:"g-arayuz", renk:"#2BD9C3", rol:"ürün · telefon",
    ozet:"telefondaki Theia · v2.13",
    nedir:"Android uygulaması · Kotlin · 60 .kt · paket com.example · APK 44 MB (arm64).",
    ise:"Telefondaki Theia: sohbet, ses, harita, görev, telefon kontrolü.",
@@ -195,7 +203,7 @@ const DUGUMLER = [
    isle:"Compose UI + ViewModel + Room; model 'hermes'. Ekranlar tek Box katmanı içinde.",
    cikti:"Telefonda çalışan ürün. Kurulumdan sonra maskot için uygulamayı bir kez açmak gerekiyor; erişilebilirlik servisi kendiliğinden geri bağlanıyor (ölçüldü 09.12)."},
 
-  {id:"spring-sohbet", ad:"SOHBET EKRANLARI", grup:"g-arayuz", x:470, y:590, w:300, renk:"#2BD9C3", rol:"ekran · spring",
+  {id:"spring-sohbet", ad:"SOHBET EKRANLARI", grup:"g-arayuz", renk:"#2BD9C3", rol:"ekran · spring",
    ozet:"ChatSade / Chat",
    nedir:"ChatSadeScreen.kt, ChatScreen.kt, HermesBolumu.kt.",
    ise:"Yazışma, akış gösterimi, oturum seçme/silme.",
@@ -203,7 +211,7 @@ const DUGUMLER = [
    isle:"isStreaming ve hermesProgressText'e bağlı gösterge; oturum yoksa en yenisini açar.",
    cikti:"Canlı yanıt + 'Theia yazıyor…' durumu."},
 
-  {id:"spring-ekranlar", ad:"DİĞER EKRANLAR", grup:"g-arayuz", x:470, y:750, w:300, renk:"#2BD9C3", rol:"ekran · spring",
+  {id:"spring-ekranlar", ad:"DİĞER EKRANLAR", grup:"g-arayuz", renk:"#2BD9C3", rol:"ekran · spring",
    ozet:"13 ekran",
    nedir:"Görev · Nebula Dashboard · Persona · Sahne · Ayarlar · Team · Topology · Usage · Vault · Voice · OCR (görselden metne) · Maskot · Uyandırma.",
    ise:"Her biri tek bir işlevin yüzü: görev listesi, kullanım, kasa, ekip, ağ, okunan metin, konuşan maskot.",
@@ -211,7 +219,7 @@ const DUGUMLER = [
    isle:"ViewModel üzerinden durum; ayarlar SettingsManager'da.",
    cikti:"Kullanıcının dokunduğu yüzeyler."},
 
-  {id:"spring-ses", ad:"SES MODÜLÜ", grup:"g-arayuz", x:800, y:590, w:250, renk:"#2BD9C3", rol:"modül · spring",
+  {id:"spring-ses", ad:"SES MODÜLÜ", grup:"g-arayuz", renk:"#2BD9C3", rol:"modül · spring",
    ozet:"kayıt + seslendirme",
    nedir:"VoiceScreen, SesDilim.kt, SesTanima.kt, OcrActivity'nin seslendir düğmesi.",
    ise:"Sesi yazıya çevirir; metni VoiceStudio'nun varsayılan sesiyle (Kutuphane-Ses-1) okur.",
@@ -219,7 +227,7 @@ const DUGUMLER = [
    isle:"Kaydı dilimlere böler, sunucudan MP3 alır, MediaPlayer ile çalar; cihaz TTS yalnız yedek.",
    cikti:"Konuşan Theia (MP3)."},
 
-  {id:"spring-uyandirma", ad:"UYANDIRMA (Vosk)", grup:"g-arayuz", x:800, y:750, w:250, renk:"#2BD9C3", rol:"servis · spring",
+  {id:"spring-uyandirma", ad:"UYANDIRMA (Vosk)", grup:"g-arayuz", renk:"#2BD9C3", rol:"servis · spring",
    ozet:"\"teya\" / \"hermes\"",
    nedir:"UyandirmaActivity + UyanmaService (ön plan servisi, mikrofon tipi).",
    ise:"Ekran kapalıyken bile dinler; tetik kelime duyunca Theia'yı öne getirir.",
@@ -227,7 +235,7 @@ const DUGUMLER = [
    isle:"Vosk + kelime listesi [thea, hermes, hey thea, hey hermes, [unk]]. Türkçe 'teya' çıktısı 'thea' olur.",
    cikti:"Bildirim 'Uyandım: thea' + uygulama ekranı açılır."},
 
-  {id:"spring-erisim", ad:"ERİŞİLEBİLİRLİK", grup:"g-arayuz", x:800, y:910, w:250, renk:"#2BD9C3", rol:"servis · spring",
+  {id:"spring-erisim", ad:"ERİŞİLEBİLİRLİK", grup:"g-arayuz", renk:"#2BD9C3", rol:"servis · spring",
    ozet:"göz + el",
    nedir:"TheiaErisimService (AccessibilityService) + res/xml/theia_erisim.xml.",
    ise:"Ekranı okur (göz), düğmelere basıp yazar (el).",
@@ -235,7 +243,7 @@ const DUGUMLER = [
    isle:"POST /erisim ile rapor yollar; 5 sn'de bir GET /erisim/komut çeker, uygular, sonucu bildirir.",
    cikti:"20–90 düğümlük JSON (ölçüldü 09.12: Telegram 20 · ana ekran 90) + {\"id\":n,\"ok\":bool,\"not\":\"...\"}."},
 
-  {id:"spring-veri", ad:"VERİ (Room)", grup:"g-arayuz", x:90, y:1090, w:330, renk:"#2BD9C3", rol:"veri · spring",
+  {id:"spring-veri", ad:"VERİ (Room)", grup:"g-arayuz", renk:"#2BD9C3", rol:"veri · spring",
    ozet:"theia_database v2",
    nedir:"TheiaDatabase.kt, Daos.kt, Models.kt, TheiaRepository.kt.",
    ise:"Telefonun kendi kalıcı verisi: gorevler, memory, sessions, messages.",
@@ -243,7 +251,7 @@ const DUGUMLER = [
    isle:"Room + DAO; WAL modu (okurken -wal dosyası şart).",
    cikti:"Cihazda theia_database."},
 
-  {id:"spring-api", ad:"API KATMANI", grup:"g-arayuz", x:90, y:1250, w:330, renk:"#2BD9C3", rol:"modül · spring",
+  {id:"spring-api", ad:"API KATMANI", grup:"g-arayuz", renk:"#2BD9C3", rol:"modül · spring",
    ozet:"model yedeği · güncelleme",
    nedir:"GeminiFallbackService, Guncelleyici, TelefonAksiyon, SesDilim, SesTanima.",
    ise:"Model düşerse yedeğe geçer; APK'yı nabızdan günceller; telefon eylemlerini yürütür.",
@@ -252,7 +260,7 @@ const DUGUMLER = [
    cikti:"Yanıt ya da yeni sürüm kurulumu."},
 
   /* ---------- KÖPRÜ ---------- */
-  {id:"tailscale", ad:"TAILSCALE", grup:"g-kopru", x:1170, y:420, w:420, renk:"#6C8CFF", rol:"ağ",
+  {id:"tailscale", ad:"TAILSCALE", grup:"g-kopru", renk:"#6C8CFF", rol:"ağ",
    ozet:"theia-loq ↔ redmi-note-15-pro",
    nedir:"Özel ağ. PC: theia-loq 100.119.146.1 · telefon: redmi-note-15-pro 100.127.91.26.",
    ise:"Telefonla PC arasındaki tek yol; ev Wi-Fi'ı olmadan da bağlantı kurar.",
@@ -260,7 +268,7 @@ const DUGUMLER = [
    isle:"Doğrudan bağlantı kurar (direct 192.168.1.110:52753); uykuya düşerse ping timeout.",
    cikti:"8643 ve 8777 portlarına erişim."},
 
-  {id:"nabiz", ad:"NABIZ SUNUCUSU", grup:"g-kopru", x:1170, y:580, w:420, renk:"#6C8CFF", rol:"sunucu · köprü",
+  {id:"nabiz", ad:"NABIZ SUNUCUSU", grup:"g-kopru", renk:"#6C8CFF", rol:"sunucu · köprü",
    ozet:"server.py · :8777",
    nedir:"~/projeler/theia-nabiz/server.py · 127.0.0.1:8777 (+ socat 100.119.146.1:8777).",
    ise:"Telefonla PC arasında veri, komut, ses ve APK kanalı.",
@@ -268,7 +276,7 @@ const DUGUMLER = [
    isle:"ThreadingHTTPServer. Uçlar: /pulse /data /erisim /erisim.json /erisim/komut /erisim/komut-ekle /erisim/sonuc /seslendir /apk/* /surum.json /gorev.json /persona.json /plan.json /usage.json /vault.json /bag/.",
    cikti:"JSON, MP3, APK."},
 
-  {id:"nabiz-komut", ad:"KOMUT KANALI", grup:"g-kopru", x:1170, y:760, w:420, renk:"#6C8CFF", rol:"uç · ters yön",
+  {id:"nabiz-komut", ad:"KOMUT KANALI", grup:"g-kopru", renk:"#6C8CFF", rol:"uç · ters yön",
    ozet:"PC → telefon emri",
    nedir:"/erisim/komut-ekle, /erisim/komut, /erisim/sonuc.",
    ise:"PC'nin telefondan bir şey yapmasını istediği tek yol.",
@@ -276,7 +284,7 @@ const DUGUMLER = [
    isle:"Kilitli kuyruk; türler: tikla (yol), yaz (metin), kaydir (yon), geri, ac (paket).",
    cikti:"{\"id\":n,\"ok\":bool,\"not\":\"...\"} — beşi de ölçümle doğrulandı (yaz: odak bulunamazsa ok:false)."},
 
-  {id:"nabiz-apk", ad:"APK · SÜRÜM", grup:"g-kopru", x:1170, y:940, w:420, renk:"#6C8CFF", rol:"uç · yayın",
+  {id:"nabiz-apk", ad:"APK · SÜRÜM", grup:"g-kopru", renk:"#6C8CFF", rol:"uç · yayın",
    ozet:"/apk/ + /surum.json",
    nedir:"Yayındaki APK'nın ve sürüm bilgisinin sunulduğu uçlar.",
    ise:"Telefondaki Guncelleyici buradan indirip kurar.",
@@ -285,7 +293,7 @@ const DUGUMLER = [
    cikti:"İndirilebilir APK + sürüm bilgisi."},
 
   /* ---------- ÇEKİRDEK ---------- */
-  {id:"hermes", ad:"HERMES GATEWAY", grup:"g-cekirdek", x:1730, y:230, w:600, renk:"#F2C14E", rol:"çekirdek · ben",
+  {id:"hermes", ad:"HERMES GATEWAY", grup:"g-cekirdek", renk:"#F2C14E", rol:"çekirdek · ben",
    ozet:"127.0.0.1:8642 · v0.23.6",
    nedir:"Ajan çatısı. Ben (Theia) burada çalışıyorum: model, araçlar, oturum yönetimi.",
    ise:"Modeli çağırır, araçları yürütür (terminal, tarayıcı, dosya, ses, hafıza), oturumu tutar.",
@@ -293,7 +301,7 @@ const DUGUMLER = [
    isle:"Tur başına bağlam kurar; araç sonuçlarını okur; yanıtı akıtır.",
    cikti:"Yanıt metni, dosya, komut çıktısı, ses."},
 
-  {id:"state-db", ad:"STATE.DB", grup:"g-cekirdek", x:1730, y:420, w:600, renk:"#F2C14E", rol:"veri · arşiv",
+  {id:"state-db", ad:"STATE.DB", grup:"g-cekirdek", renk:"#F2C14E", rol:"veri · arşiv",
    ozet:"48 tablo · tüm oturumlar",
    nedir:"~/.hermes/state.db — her turun kaydı (kullanıcı, asistan, araç çıktıları).",
    ise:"Hafızanın ham kaynağı; arama, ayna, sayım buradan.",
@@ -301,7 +309,7 @@ const DUGUMLER = [
    isle:"SQLite + FTS5 (messages_fts). Sıkıştırma/arşiv ayrı tablolarda.",
    cikti:"session_search sonuçları, telefondaki 'ayna', rakamlar."},
 
-  {id:"hindsight", ad:"HINDSIGHT", grup:"g-cekirdek", x:1730, y:610, w:600, renk:"#F2C14E", rol:"hafıza",
+  {id:"hindsight", ad:"HINDSIGHT", grup:"g-cekirdek", renk:"#F2C14E", rol:"hafıza",
    ozet:"anı bankası · 05:10 zinciri",
    nedir:"Oturumlar arası anı bankası (plugin, bank: hermes).",
    ise:"Uzun vadeli hatırlama: 'geçen ay ne karar verdik' sorusunun kaynağı.",
@@ -309,7 +317,7 @@ const DUGUMLER = [
    isle:"Anı çıkarımı + özetleme; auto_retain ve auto_recall kapalı (yavaşlatıyordu).",
    cikti:"hindsight_recall/reflect yanıtları."},
 
-  {id:"yerel-bellek", ad:"YEREL BELLEK", grup:"g-cekirdek", x:1730, y:800, w:600, renk:"#F2C14E", rol:"hafıza · yerel",
+  {id:"yerel-bellek", ad:"YEREL BELLEK", grup:"g-cekirdek", renk:"#F2C14E", rol:"hafıza · yerel",
    ozet:"bellek_ara / bellek_yaz",
    nedir:"~/projeler/yerel-bellek — kendi plugin'i (kur.sh, testler, docs).",
    ise:"Kural, karar, tercih notlarını tutar; Türkçe arama yapar.",
@@ -317,7 +325,7 @@ const DUGUMLER = [
    isle:"SQLite FTS5 + isteğe bağlı CPU vektör.",
    cikti:"Sıralı not listesi (başlık, tür, önem)."},
 
-  {id:"obsidyen", ad:"OBSİDYAN", grup:"g-cekirdek", x:1730, y:990, w:600, renk:"#F2C14E", rol:"not kasası",
+  {id:"obsidyen", ad:"OBSİDYAN", grup:"g-cekirdek", renk:"#F2C14E", rol:"not kasası",
    ozet:"sahne belleği grafiği",
    nedir:"Not kasası; sahne belleği ve grafik düğümleri burada.",
    ise:"İnsan gözüyle okunabilir kalıcı notlar; sahne ağı buradan beslenir.",
@@ -325,7 +333,7 @@ const DUGUMLER = [
    isle:"Markdown + [[bağ]]; grafiğe dönüştürülür.",
    cikti:"Grafik görünüm, aranabilir not."},
 
-  {id:"danisman", ad:"İÇ SES / DANIŞMAN", grup:"g-cekirdek", x:1730, y:1180, w:600, renk:"#F2C14E", rol:"servis · danışman",
+  {id:"danisman", ad:"İÇ SES / DANIŞMAN", grup:"g-cekirdek", renk:"#F2C14E", rol:"servis · danışman",
    ozet:"danisan-servisi · :8792",
    nedir:"~/projeler + danisan-servisi.service · stt-sunucu.py (faster-whisper, model bellekte) · :8792.",
    ise:"Sesi yazıya çevirir (STT) ve ayrı bir danışman hattı sunar; kokpit ve Spring buradan beslenir.",
@@ -333,7 +341,7 @@ const DUGUMLER = [
    isle:"faster-whisper ile çözümleme; danışman cevabı aşamalı akar (tara → süz → düşün → denetle).",
    cikti:"Metin + akan yanıt; akışın sonunda zaman zaman ConnectionResetError(104)."},
 
-  {id:"tasarim-dili", ad:"TASARIM DİLİ", grup:"g-cekirdek", x:1730, y:1370, w:600, renk:"#F2C14E", rol:"sayfa · referans",
+  {id:"tasarim-dili", ad:"TASARIM DİLİ", grup:"g-cekirdek", renk:"#F2C14E", rol:"sayfa · referans",
    ozet:"tasarim-dili.service · :8790",
    nedir:"~/projeler/tasarim-dili/app.py · 127.0.0.1:8790.",
    ise:"Theia'nın görsel dili: renk, tipografi, boşluk kuralları tek sayfada.",
@@ -342,7 +350,7 @@ const DUGUMLER = [
    cikti:"Tarayıcıda stil kılavuzu."},
 
   /* ---------- SES / ÜRETİM ---------- */
-  {id:"ses-yon", ad:"SES YÖNLENDİRİCİ", grup:"g-uretim", x:2470, y:230, w:600, renk:"#FF7A59", rol:"yönlendirici",
+  {id:"ses-yon", ad:"SES YÖNLENDİRİCİ", grup:"g-uretim", renk:"#FF7A59", rol:"yönlendirici",
    ozet:"metin → ses",
    nedir:"~/.hermes/scripts/ses-yonlendir.py.",
    ise:"Hangi motorun konuşacağına karar verir; ses adı tek yerden: VS_SES_ADI.",
@@ -350,7 +358,7 @@ const DUGUMLER = [
    isle:"Etiket yok → VoiceStudio'nun o anki varsayılan sesi (Kutuphane-Ses-1); VoiceStudio düşerse XTTS (CPU) → Emel (edge-tts). ElevenLabs dalı yetkisiz anahtar yüzünden kullanılmıyor.",
    cikti:"MP3 dosyası (log: VS-KUTUPHANE-SES-1)."},
 
-  {id:"alev", ad:"ELEVENLABS · ALEV", grup:"g-uretim", x:2470, y:420, w:600, renk:"#FF7A59", rol:"ses · kapalı",
+  {id:"alev", ad:"ELEVENLABS · ALEV", grup:"g-uretim", renk:"#FF7A59", rol:"ses · kapalı",
    ozet:"kullanılmıyor",
    nedir:"ElevenLabs üzerinde Alev klonu (eleven_v4).",
    ise:"Kapalı: anahtar HTTP 401 dönüyor, istekler başarısız olup VoiceStudio'ya düşüyor.",
@@ -358,7 +366,7 @@ const DUGUMLER = [
    isle:"Bulut TTS; çalışması için geçerli anahtar şart.",
    cikti:"Yok — 08.12 ölçümü: PREMIUM HATA 401."},
 
-  {id:"voicestudio", ad:"VOICESTUDIO", grup:"g-uretim", x:2470, y:610, w:600, renk:"#FF7A59", rol:"ses · birincil",
+  {id:"voicestudio", ad:"VOICESTUDIO", grup:"g-uretim", renk:"#FF7A59", rol:"ses · birincil",
    ozet:"OmniVoice + CUDA · varsayılan ses",
    nedir:"~/araclar/VoiceStudio · :3900 · 0.5.8 · OmniVoice, CUDA.",
    ise:"Sesin ana motoru; ses istenen her yer buradaki varsayılan klonu kullanır.",
@@ -366,7 +374,7 @@ const DUGUMLER = [
    isle:"GPU üzerinde sentez; boşta 20 dk sonra vs-bosalt kapatır, istek gelince yeniden açılır (açılış + model + ilk üretim ısınması uzun sürer).",
    cikti:"WAV/MP3 klon ses (log: VS-KUTUPHANE-SES-1)."},
 
-  {id:"emel", ad:"EDGE-TTS · EMEL", grup:"g-uretim", x:2470, y:800, w:600, renk:"#FF7A59", rol:"ses · yedek",
+  {id:"emel", ad:"EDGE-TTS · EMEL", grup:"g-uretim", renk:"#FF7A59", rol:"ses · yedek",
    ozet:"tr-TR-EmelNeural",
    nedir:"Microsoft edge-tts, ~/.venvs/tts · ~/.local/bin/edge-tts.",
    ise:"Son yedek ses; hızlı, ücretsiz, klonsuz.",
@@ -374,7 +382,7 @@ const DUGUMLER = [
    isle:"Bulut servis (anahtar gerekmez); Türkçe kadın ses.",
    cikti:"MP3."},
 
-  {id:"comfyui", ad:"COMFYUI", grup:"g-uretim", x:2470, y:990, w:600, renk:"#B47CFF", rol:"üretim · görsel",
+  {id:"comfyui", ad:"COMFYUI", grup:"g-uretim", renk:"#B47CFF", rol:"üretim · görsel",
    ozet:"~/araclar/ComfyUI · bonsai",
    nedir:"ComfyUI kurulumu (~/araclar/ComfyUI); GPU'yu bonsai.service ile paylaşır.",
    ise:"Görsel/video üretimi; sahne ve klip işlerinin alt motoru.",
@@ -383,52 +391,75 @@ const DUGUMLER = [
    cikti:"Görsel / video kareleri."},
 
   /* ---------- ZAMANLANMIŞ ---------- */
-  {id:"z-zamanlayici", ad:"THEIA-ZAMANLAYICI", grup:"g-zaman", x:90, y:1600, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-zamanlayici", ad:"THEIA-ZAMANLAYICI", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"ajana iş verir", nedir:"Zamanlanmış ajan turu.", ise:"Belirli saatte Theia'ya görev çalıştırır.",
    veri:"Zamanlama tanımı.", isle:"systemd user timer → hermes turu.", cikti:"Çalıştırılmış tur + günlük."},
-  {id:"z-plan", ad:"PLAN-TARAYICI", grup:"g-zaman", x:340, y:1600, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-plan", ad:"PLAN-TARAYICI", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"plan dosyalarını okur", nedir:"Plan tarayıcı.", ise:"Bekleyen plan maddelerini bulur.",
    veri:"Plan dosyaları.", isle:"Tarama + özet.", cikti:"Plan durumu."},
-  {id:"z-nabiz-alarm", ad:"NABIZ-ALARM", grup:"g-zaman", x:590, y:1600, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-nabiz-alarm", ad:"NABIZ-ALARM", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"sessizlik uyarısı", nedir:"Nabız alarmı.", ise:"Telefon sessizse haber verir.",
    veri:"/pulse zaman damgası.", isle:"Eşik kontrolü.", cikti:"Uyarı bildirimi."},
-  {id:"z-arsiv", ad:"MESAJ-ARSIV", grup:"g-zaman", x:840, y:1600, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-arsiv", ad:"MESAJ-ARSIV", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"state.db → arşiv", nedir:"Mesaj arşivleyici.", ise:"Eski turları arşive taşır, bağlamı şişirmez.",
    veri:"state.db.", isle:"Günlük dilimleme.", cikti:"Arşiv dosyaları."},
-  {id:"z-halhatir", ad:"HALHATIR", grup:"g-zaman", x:90, y:1700, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-halhatir", ad:"HALHATIR", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"hatırlatıcı", nedir:"Halhatır turu.", ise:"Durum yoklaması.",
    veri:"Bellek + takvim.", isle:"Hatırlanacakları seçer.", cikti:"Not / mesaj."},
-  {id:"z-sahne-ag", ad:"SAHNE-AG", grup:"g-zaman", x:340, y:1700, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-sahne-ag", ad:"SAHNE-AG", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"obsidyen grafiği", nedir:"Sahne ağı tazeleyici.", ise:"Obsidyen grafiğini günceller.",
    veri:"Sahne notları.", isle:"sahne-ag-tazele.py.", cikti:"Grafik düğümleri."},
-  {id:"z-bt", ad:"BT-DAILY", grup:"g-zaman", x:590, y:1700, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-bt", ad:"BT-DAILY", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"günlük bütçe", nedir:"Bütçe/günlük koşu.", ise:"Günlük maliyet-durum koşusu.",
    veri:"Kullanım sayaçları.", isle:"Günlük toplama.", cikti:"Günlük rapor."},
-  {id:"z-drive", ad:"DRIVE-YEDEK", grup:"g-zaman", x:840, y:1700, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-drive", ad:"DRIVE-YEDEK", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"03:40 · tek yedek", nedir:"Google Drive yedeği (tek yedek zinciri).", ise:"state.db + projeler + hafıza + ~/.hermes.",
    veri:"Disk.", isle:"04:40'ta sıkıştırıp yükler, 7 gün saklar.", cikti:"Drive'da yedek."},
-  {id:"z-tekrar", ad:"TEKRAR-GOZCU", grup:"g-zaman", x:90, y:1800, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-tekrar", ad:"TEKRAR-GOZCU", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"tekrar denetimi", nedir:"Tekrar gözcüsü.", ise:"Aynı işin tekrarını yakalar.",
    veri:"Oturum günlükleri.", isle:"Benzerlik taraması.", cikti:"Uyarı."},
-  {id:"z-vs", ad:"VS-BOSALT", grup:"g-zaman", x:340, y:1800, w:230, renk:"#4FB477", rol:"timer",
+  {id:"z-vs", ad:"VS-BOSALT", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"VRAM boşaltma", nedir:"VoiceStudio boşaltıcı.", ise:"Kullanılmayan modeli VRAM'den atar.",
    veri:"GPU durumu.", isle:"Bellek kontrolü.", cikti:"Boş VRAM."},
 
   /* ---------- DONANIM ---------- */
-  {id:"mikrofon", ad:"MİKROFON", grup:"g-donanim", x:1170, y:1420, w:230, renk:"#9AA7BB", rol:"donanım",
+  {id:"mikrofon", ad:"MİKROFON", grup:"g-donanim", renk:"#9AA7BB", rol:"donanım",
    ozet:"16 kHz mono",
    nedir:"Telefon mikrofonu (AudioRecord, VOICE_RECOGNITION).",
    ise:"Hem uyandırma kelimesini hem sesli komutu besler.",
    veri:"Ses.",
    isle:"PCM 16-bit akış; Vosk ve kayıt aynı hattı paylaşır (çakışırsa biri susar).",
    cikti:"Bayt akışı."},
-  {id:"ekran", ad:"EKRAN", grup:"g-donanim", x:1420, y:1420, w:230, renk:"#9AA7BB", rol:"donanım",
+  {id:"ekran", ad:"EKRAN", grup:"g-donanim", renk:"#9AA7BB", rol:"donanım",
    ozet:"erişilebilirlik ağacı",
    nedir:"Telefon ekranı ve erişilebilirlik düğüm ağacı.",
    ise:"Theia'nın gözü: hangi ekran, hangi düğme, tıklanabilir mi.",
    veri:"Pencere içeriği (flagReportViewIds + flagRetrieveInteractiveWindows).",
    isle:"Düğüm yolları (/0/0/4/0) ve metinler çıkarılır.",
-   cikti:"JSON düğüm listesi; komutlar bu yollarla basar."}
+   cikti:"JSON düğüm listesi; komutlar bu yollarla basar."},/* ---------- 09.12 EK: sektörler + maskot (ölçülmüş: dosya boyutları, sıra turu, efekt katmanı) ---------- */
+  {id:"hud", ad:"HUD · SİSTEM", grup:"g-arayuz", renk:"#2BD9C3", rol:"ekran · kokpit",
+   ozet:"canlı kontrol paneli",
+   nedir:"public/sistem.html (34.476 b) — kokpitin 02 numaralı sektörü.",
+   ise:"CPU/GPU/RAM/uyduları canlı gösterir; radar hüzmesi, sayaç ve eşik uyarıları.",
+   veri:"/api/hud (kokpit sunucusu) · nabız /pulse.",
+   isle:"Hüzme 9 s tur, sayaç 520 ms, yay geçişi 0,55 s. Ağır efekt katmanı body.agir: varsayılan AÇIK, ?efekt=0 ya da E tuşu kapatır.",
+   cikti:"Canlı panel; ağır efekt açıkken cam panel + ışıma."},
+
+  {id:"donanim", ad:"DONANIM", grup:"g-arayuz", renk:"#2BD9C3", rol:"çizim · kokpit",
+   ozet:"ölçülendirilmiş teknik çizim",
+   nedir:"public/donanim.html (5.185 b) + public/donanim.svg (66.582 b) — kokpitin 03 numaralı sektörü.",
+   ise:"Diskin ve kızağın ölçülü görünüşlerini gösterir (FRONT/RIGHT/TOP/ISOMETRIC).",
+   veri:"Statik SVG; Sculta v0.4.6 CAD çıktısı (units mm).",
+   isle:"Gövde box(100,45×69,85×9,5)|bevel · kızak 130×100×3 + 4× M3 (r 1,6). MESH V=295 F=584, WATERTIGHT.",
+   cikti:"Ölçekli çizim + 4 bilgi kartı."},
+
+  {id:"maskot", ad:"MASKOT", grup:"g-arayuz", renk:"#2BD9C3", rol:"canlı katman · iki platform",
+   ozet:"dekor değil gösterge",
+   nedir:"Masaüstü: ~/Desktop/Theia-Maskot.html (34.558 b) · Android: app/src/main/assets/maskot.html (34.396 b, WebView).",
+   ise:"Ekosistemin durumunu yüzüyle gösterir; kokpit verisine bağlı yaşar.",
+   veri:"Masaüstü /api/hud · telefon nabız /pulse (tailnet :8777); ulaşamazsa sessizce boşta kalır.",
+   isle:"Sıra modu: 12 adım × 4 sn = 48 sn tur (don→gez→tamir→telefon→müzik→esne→kahve→hapşırma→selam→böcek→holo→ölçüm). Eşikler: CPU≥70 veya RAM≥88 → yoğun (gözlük+cetvel), 00–06 gece, 3 ardışık hata → üzgün.",
+   cikti:"Ekranda canlı maskot; hapşırma sahnesi (göz kısma + ağız + eller ağza + zerre/puf)."},
 ];
 
 const BAGLAR = [
@@ -477,7 +508,11 @@ const BAGLAR = [
   {a:"z-vs", b:"voicestudio", tur:"zaman", et:"VRAM"},
   {a:"z-bt", b:"state-db", tur:"zaman", et:"sayım"},
   {a:"z-tekrar", b:"state-db", tur:"zaman", et:"tarama"},
-  {a:"comfyui", b:"obsidyen", tur:"medya", et:"üretilen görsel"}
+  {a:"comfyui", b:"obsidyen", tur:"medya", et:"üretilen görsel"},/* 09.12 EK */
+  {a:"kokpit", b:"hud", tur:"ic", et:"sektör 02"},
+  {a:"kokpit", b:"donanim", tur:"ic", et:"sektör 03"},
+  {a:"kokpit", b:"maskot", tur:"ic", et:"canlı katman"},
+  {a:"spring", b:"maskot", tur:"ic", et:"WebView katmanı"},
 ];
 
 /* ========================================================================= */
@@ -500,11 +535,12 @@ let DURUM = {};          // düğüm id → {s, ms}
 const KANAL = {
   "patron": "kaptan", "kokpit": "laptop", "kokpit-harita": "map", "kokpit-koruyucu": "screens",
   "spring": "spring", "spring-sohbet": "stream", "spring-ekranlar": "screens", "spring-ses": "tts",
-  "spring-veri": "room",   /* spring-erisim eşlenmedi: nabızda erişim servisi anahtarı YOK (mainact = uygulama canlılığı, yanlış anlam) */
-  "nabiz": "__kendisi",   /* nabiz-komut eşlenmedi: "tg" gateway aktifliğini ölçer, komut kanalını değil */
+  "spring-veri": "room", "spring-erisim": "erisim",   /* 09.12: nabıza "erisim" anahtarı eklendi (son rapor yaşı) */
+  "nabiz": "__kendisi", "nabiz-komut": "komut", "nabiz-apk": "apk",   /* 09.12: /erisim kuyruğu + /surum.json ölçümü */
   "tailscale": "tailscale",
   "hermes": "hermes", "state-db": "state", "hindsight": "db", "yerel-bellek": "memory",
   "danisman": "persona", "ses-yon": "tts",
+  "hud": "hud", "tasarim-dili": "tasarim", "voicestudio": "vs",        /* 09.12: port/HTTP ölçümleri */
   "z-zamanlayici": "timer", "z-plan": "timer", "z-nabiz-alarm": "timer",
 };
 
@@ -834,6 +870,17 @@ async function canliDongu() {
     canliUygula({nabiz: null, hata: "kokpit sunucusuna ulaşılamadı"});
   }
 }
+/* lejant aç/kapat — varsayılan kapalı (düğümleri örtmesin) */
+(function(){
+  const lj = document.getElementById("lejant");
+  if (!lj) return;
+  try { if (localStorage.getItem("eko-lejant") === "1") lj.classList.remove("kapali"); } catch (e) {}
+  lj.addEventListener("click", () => {
+    lj.classList.toggle("kapali");
+    try { localStorage.setItem("eko-lejant", lj.classList.contains("kapali") ? "0" : "1"); } catch (e) {}
+  });
+})();
+
 canliDongu();
 setInterval(canliDongu, 2000);
 </script>
