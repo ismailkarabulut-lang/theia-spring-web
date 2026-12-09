@@ -636,6 +636,8 @@ function portAcik(port) {
 }
 
 app.get('/api/hud', async (req, res) => {
+  /* 09.12: masaüstündeki maskot dosyası (file://) bu ucu okuyabilsin — yerel, yalnız okuma. */
+  res.set('Access-Control-Allow-Origin', '*');
   try {
     const simdi = statOku();
     const once = _statOnce;
