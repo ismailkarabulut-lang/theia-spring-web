@@ -89,6 +89,18 @@
 
   #merkez{position:relative;display:flex;align-items:center;justify-content:center}
   #halkaAlan{position:relative;width:min(70vh,760px);height:min(70vh,760px)}
+
+  /* ---- canlılık katmanı (09.12): radar süpürmesi, yumuşak yay, eşik kırpışması ---- */
+  #huzme{position:absolute;inset:6%;border-radius:50%;pointer-events:none;z-index:1;
+    background:conic-gradient(from 0deg, rgba(43,224,255,0) 0deg, rgba(43,224,255,.02) 200deg,
+      rgba(43,224,255,.20) 330deg, rgba(43,224,255,.42) 356deg, rgba(43,224,255,0) 360deg);
+    animation:huzmeDon 9s linear infinite;mix-blend-mode:screen;opacity:.9}
+  @keyframes huzmeDon{to{transform:rotate(360deg)}}
+  #cpuYay,#gpuYay{transition:stroke-dashoffset .55s cubic-bezier(.22,.61,.36,1)}
+  .uydu.esik .halkaKap::after{content:"";position:absolute;inset:-6px;border-radius:50%;
+    border:1.5px solid rgba(255,194,78,.85);animation:esikKirp 1.6s ease-in-out infinite}
+  .uydu .halkaKap{position:relative}
+  @keyframes esikKirp{0%,100%{opacity:.85}50%{opacity:.18}}
   #halka{width:100%;height:100%;filter:drop-shadow(0 0 26px rgba(43,224,255,.18))}
   .donen{transform-origin:50% 50%;animation:don 42s linear infinite}
   .donen-ters{transform-origin:50% 50%;animation:don 68s linear infinite reverse}
@@ -239,6 +251,8 @@
       </g>
     </svg>
 
+    <div id="huzme"></div>
+
     <div id="merkezYazi">
       <div class="buyuk" id="cpuYuzde">--</div>
       <div class="etiket">İŞLEMCİ YÜKÜ</div>
@@ -328,6 +342,28 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+
+/* ---- sayı sayacı (09.12): değer değişince ~0,5 sn'de kayarak yeni değere gider.
+   Her saniye sıçrayan rakam yerine gözün takip edebildiği bir hareket. ---- */
+const _sayacSon = new WeakMap();
+function sayac(el, hedef, birim = '') {
+  if (!el) return;
+  if (hedef == null || Number.isNaN(hedef)) { el.textContent = '--'; return; }
+  const bas = _sayacSon.has(el) ? _sayacSon.get(el)
+    : (Number(String(el.textContent).replace(/[^\d.-]/g, '')) || 0);
+  if (Math.abs(hedef - bas) < 0.6) {
+    el.textContent = Math.round(hedef) + birim; _sayacSon.set(el, hedef); return;
+  }
+  cancelAnimationFrame(el._raf);
+  const t0 = performance.now(), sure = 520;
+  const adim = (t) => {
+    const k = Math.min(1, (t - t0) / sure);
+    const y = bas + (hedef - bas) * (1 - Math.pow(1 - k, 3));
+    el.textContent = Math.round(y) + birim;
+    if (k < 1) el._raf = requestAnimationFrame(adim); else _sayacSon.set(el, hedef);
+  };
+  el._raf = requestAnimationFrame(adim);
+}
 const gecmis = [];
 const T = { cam:'#2be0ff', magenta:'#ff2d78', amber:'#ffc24e' };
 
@@ -437,12 +473,12 @@ function ciz(data) {
   $('cpuYay').setAttribute('stroke-dasharray', `${(cpuY / 100) * (C * 0.75)} ${C}`);
   const gpuY = gpu ? Math.min(100, gpu.yuk) : 0;
   $('gpuYay').setAttribute('stroke-dasharray', `${(gpuY / 100) * (Cg * 0.75)} ${Cg}`);
-  $('cpuYuzde').textContent = Math.round(cpuY) + '%';
+  sayac($('cpuYuzde'), cpuY, '%');
   const aci = (135 + cpuY * 2.7) * Math.PI / 180;
   $('cpuNokta').setAttribute('cx', (200 + Math.cos(aci) * 163).toFixed(1));
   $('cpuNokta').setAttribute('cy', (200 + Math.sin(aci) * 163).toFixed(1));
   $('cpuSicaklik').textContent = sk.cpu != null ? Math.round(sk.cpu) + '°C' : '--';
-  $('gpuYuzde').textContent = gpu ? Math.round(gpu.yuk) + '%' : '--';
+  sayac($('gpuYuzde'), gpu ? gpu.yuk : null, '%');
   $('gpuEtiket').textContent = 'GPU';
 
   /* çekirdekler */
@@ -474,7 +510,8 @@ function ciz(data) {
 
   /* uydular: renkli, derecelendirilmiş mini halkalar */
   const ramY = Math.max(0, Math.min(100, ram.yuzde || 0));
-  $('ramYuzde').textContent = Math.round(ramY);
+  sayac($('ramYuzde'), ramY, '');
+  $('uydu1').classList.toggle('esik', ramY >= 85);   /* %85 üstü: amber halka kırpışır */
   miniGuncelle('mRam', ramY / 100);
   $('ramAlt').textContent = `${bayt(ram.kullanilan)} / ${bayt(ram.toplam)}`;
 

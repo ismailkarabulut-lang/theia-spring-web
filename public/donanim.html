@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theia · Teknik Çizim</title>
+<style>
+  :root{
+    --bg:#05060f; --cizgi:#1b2436; --cyan:#2be0ff; --magenta:#ff2d78;
+    --amber:#ffc24e; --yesil:#43e08a; --yazi:#cfe9f5; --soluk:#7d8fa8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:radial-gradient(1200px 800px at 70% -10%, #0d1830 0%, var(--bg) 58%);
+    color:var(--yazi);overflow:hidden;font-family:ui-sans-serif,system-ui,"Inter","Segoe UI",Roboto,sans-serif}
+  #sahne{position:fixed;inset:0;display:grid;grid-template-columns:1fr 340px;gap:18px;padding:74px 22px 26px}
+  /* çizim alanı */
+  #cizim{position:relative;border:1px solid var(--cizgi);border-radius:14px;background:
+    linear-gradient(rgba(43,224,255,.055) 1px, transparent 1px) 0 0/40px 40px,
+    linear-gradient(90deg, rgba(43,224,255,.055) 1px, transparent 1px) 0 0/40px 40px,
+    rgba(8,12,24,.72);
+    overflow:hidden;display:grid;place-items:center}
+  #cizim img{width:100%;height:100%;object-fit:contain;display:block}
+  /* köşe braketleri */
+  .braket{position:absolute;width:26px;height:26px;border:2px solid var(--cyan);opacity:.85;
+    animation:kirp 5.5s ease-in-out infinite}
+  .braket.b1{top:10px;left:10px;border-right:0;border-bottom:0}
+  .braket.b2{top:10px;right:10px;border-left:0;border-bottom:0}
+  .braket.b3{bottom:10px;left:10px;border-right:0;border-top:0}
+  .braket.b4{bottom:10px;right:10px;border-left:0;border-top:0}
+  @keyframes kirp{0%,100%{opacity:.85}50%{opacity:.3}}
+  /* tarama süpürmesi */
+  #supurme{position:absolute;left:0;right:0;height:120px;pointer-events:none;
+    background:linear-gradient(180deg, transparent, rgba(43,224,255,.10) 55%, rgba(43,224,255,.28) 88%, transparent);
+    animation:supur 7s linear infinite}
+  @keyframes supur{0%{transform:translateY(-140px)}100%{transform:translateY(calc(100% + 140px))}}
+  /* bilgi kolonu */
+  #bilgi{display:flex;flex-direction:column;gap:12px;overflow:auto}
+  .kart{border:1px solid var(--cizgi);border-radius:12px;padding:13px 14px;background:rgba(10,16,30,.85)}
+  .kart h3{font-size:10.5px;letter-spacing:2.4px;color:var(--soluk);font-weight:700;margin-bottom:7px}
+  .kart p{font-size:12.8px;line-height:1.5;color:#b9cddd}
+  .kart b{color:#eaf6ff}
+  .olcu{display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;
+    border-bottom:1px dashed rgba(255,255,255,.07)}
+  .olcu:last-child{border-bottom:0}
+  .olcu span:last-child{color:var(--cyan);font-variant-numeric:tabular-nums}
+  .uyari{color:var(--amber);font-size:11.5px;line-height:1.45;margin-top:4px}
+  .yesil{color:var(--yesil)}
+  /* üst şerit */
+  #ust{position:fixed;top:0;left:0;right:0;height:58px;display:flex;align-items:center;gap:16px;
+    padding:0 22px;background:linear-gradient(180deg,rgba(5,6,15,.98),rgba(5,6,15,.55) 75%,transparent);
+    z-index:5}
+  #baslik{font-size:14.5px;font-weight:750;letter-spacing:.6px}
+  #baslik span{color:var(--cyan)}
+  #etiketler{display:flex;gap:8px;margin-left:auto}
+  .et{font-size:10.5px;letter-spacing:1.6px;padding:4px 9px;border-radius:7px;border:1px solid var(--cizgi);
+    color:var(--soluk);text-transform:uppercase}
+  .et.canli{color:var(--yesil);border-color:rgba(67,224,138,.4)}
+</style>
+</head>
+<body>
+
+<div id="ust">
+  <div id="baslik">TEKNİK <span>ÇİZİM</span></div>
+  <div id="etiketler">
+    <div class="et canli">sculta v0.4.6 · wasm</div>
+    <div class="et">birim: mm</div>
+    <div class="et">watertight</div>
+  </div>
+</div>
+
+<div id="sahne">
+  <div id="cizim">
+    <img src="/donanim.svg" alt="2.5 inç disk ve kızak teknik çizimi">
+    <div id="supurme"></div>
+    <div class="braket b1"></div><div class="braket b2"></div>
+    <div class="braket b3"></div><div class="braket b4"></div>
+  </div>
+
+  <aside id="bilgi">
+    <div class="kart">
+      <h3>NE ÇİZİLDİ</h3>
+      <p><b>2,5" disk</b> + <b>montaj kızağı</b>. Ölçüler gerçek: disk etiketi
+         <b>TOSHIBA MQ01ABF050</b> (100,45 × 69,85 × 9,5 mm).</p>
+      <p class="uyari">Kızak benim tasarımım — 130 × 100 × 3 mm, gerçek ürün değil.</p>
+    </div>
+
+    <div class="kart">
+      <h3>ÖLÇÜLER</h3>
+      <div class="olcu"><span>disk boy</span><span>100,45 mm</span></div>
+      <div class="olcu"><span>disk en</span><span>69,85 mm</span></div>
+      <div class="olcu"><span>disk kalınlık</span><span>9,50 mm</span></div>
+      <div class="olcu"><span>kızak</span><span>130 × 100 × 3</span></div>
+      <div class="olcu"><span>delik (4×)</span><span>Ø 3,2 mm · M3</span></div>
+    </div>
+
+    <div class="kart">
+      <h3>NASIL ÜRETİLDİ</h3>
+      <p>Sculta (saf Rust, WASM) ile <b>96,96 ms</b>'de modellendi. Çıktı: 4 görünüşlü render,
+         ölçülendirilmiş SVG, GLB. Ağ su sızdırmaz (<span class="yesil">NM=0</span>),
+         cins 5 delikli plaka.</p>
+    </div>
+
+    <div class="kart">
+      <h3>NOT</h3>
+      <p>Çizim verisi <b>statik</b>: bu sayfa canlı ölçüm göstermez, üretilmiş dosyayı gösterir.
+         Canlı veri için <b>SİSTEM HUD</b> sekmesi.</p>
+    </div>
+  </aside>
+</div>
+
+</body>
+</html>

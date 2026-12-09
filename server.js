@@ -535,7 +535,7 @@ app.get('/bag/:kimlik', async (req, res) => {
 
 /* Tek kaynak (08.12): bu iki sayfa public/'ten sunulur. dist/'teki kopyalar bayatlıyordu
    (ekosistem haritası dist'te 07.12, public'te 08.12 durumunu gösteriyordu) → kopya tutulmaz. */
-for (const sayfa of ['theia-ekosistem.html', 'harita3d.html', 'sistem.html']) {
+for (const sayfa of ['theia-ekosistem.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg']) {
   app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
 }
 
