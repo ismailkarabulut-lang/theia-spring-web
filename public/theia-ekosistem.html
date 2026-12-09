@@ -358,14 +358,7 @@ const DUGUMLER = [
    isle:"Etiket yok → VoiceStudio (Kutuphane-Ses-1); düşerse XTTS (CPU) → Emel (edge-tts). 09.12: ElevenLabs, F5 ve VRAM devri dalları koddan çıkarıldı — zincir net üç adım, 673 → 408 satır.",
    cikti:"MP3 dosyası (log: VS-KUTUPHANE-SES-1)."},
 
-  {id:"alev", ad:"ELEVENLABS · ALEV", grup:"g-uretim", renk:"#FF7A59", rol:"ses · kaldırıldı",
-   ozet:"kod 09.12'de silindi",
-   nedir:"Eski bulut klon yolu — artık kodda yok.",
-   ise:"Patron 09.12: \"artık kullanmıyoruz\" dedi; blok ses-yonlendir.py dosyasından çıkarıldı (401 araştırılmadı).",
-   veri:"Yok — `ALEV_IZIN` hiçbir yerde tanımlı değildi, çağrılamıyordu.",
-   isle:"Kaldırıldı: kod 673 → 408 satır; geri alma yedeği `.arsiv/ses-yonlendir-pre-kirpma-20261209.py`.",
-   cikti:"Yok — ölü yol temizlendi."},
-
+  
   {id:"voicestudio", ad:"VOICESTUDIO", grup:"g-uretim", renk:"#FF7A59", rol:"ses · birincil",
    ozet:"OmniVoice + CUDA · varsayılan ses",
    nedir:"~/araclar/VoiceStudio · :3900 · 0.5.8 · OmniVoice, CUDA.",
@@ -383,11 +376,11 @@ const DUGUMLER = [
    cikti:"MP3."},
 
   {id:"comfyui", ad:"COMFYUI", grup:"g-uretim", renk:"#B47CFF", rol:"üretim · görsel",
-   ozet:"~/araclar/ComfyUI · bonsai",
-   nedir:"ComfyUI kurulumu (~/araclar/ComfyUI); GPU'yu bonsai.service ile paylaşır.",
-   ise:"Görsel/video üretimi; sahne ve klip işlerinin alt motoru.",
+   ozet:"kurulu · çalışmıyor",
+   nedir:"ComfyUI kurulumu (~/araclar/ComfyUI) — dizin var, süreç/port yok (ölçüldü 09.12).",
+   ise:"Görsel/video üretimi; sahne ve klip işlerinin alt motoru (istendiğinde elle açılır).",
    veri:"Prompt + model dosyaları.",
-   isle:"Düğüm grafiği (workflow) ile difüzyon; VRAM 6.400 MiB.",
+   isle:"Düğüm grafiği (workflow) ile difüzyon; VRAM'i VoiceStudio ile paylaşır (bonsai kaldırıldı 09.12).",
    cikti:"Görsel / video kareleri."},
 
   /* ---------- ZAMANLANMIŞ ---------- */
@@ -418,14 +411,7 @@ const DUGUMLER = [
   {id:"z-tekrar", ad:"TEKRAR-GOZCU", grup:"g-zaman", renk:"#4FB477", rol:"timer",
    ozet:"tekrar denetimi", nedir:"Tekrar gözcüsü.", ise:"Aynı işin tekrarını yakalar.",
    veri:"Oturum günlükleri.", isle:"Benzerlik taraması.", cikti:"Uyarı."},
-  {id:"z-vs", ad:"VS-BOSALT", grup:"g-zaman", renk:"#4FB477", rol:"timer · donduruldu",
-   ozet:"09.12'de donduruldu",
-   nedir:"VoiceStudio boşaltıcı (30 dk'da bir tetikleniyordu).",
-   ise:"Donduruldu — Patron 09.12: VS açık kalsın, sorun yok dedi.",
-   veri:"Ölçüm: 30 günde 1.568 tetikleme, tüketen yok (bonsai kapalıydı).",
-   isle:"`systemctl --user disable --now vs-bosalt.timer` → disabled.",
-   cikti:"Yok — VRAM VoiceStudio'da kalıyor (~5,3 GB, kabul edildi)."},
-
+  
   /* ---------- DONANIM ---------- */
   {id:"mikrofon", ad:"MİKROFON", grup:"g-donanim", renk:"#9AA7BB", rol:"donanım",
    ozet:"16 kHz mono",
@@ -484,7 +470,6 @@ const BAGLAR = [
   {a:"spring-erisim", b:"ekran", tur:"komut", et:"okur + basar"},
   {a:"spring-ses", b:"nabiz", tur:"ses", et:"/seslendir"},
   {a:"nabiz", b:"ses-yon", tur:"ses", et:"metin → ses"},
-  {a:"ses-yon", b:"alev", tur:"ses", et:"kapalı (401)"},
   {a:"ses-yon", b:"voicestudio", tur:"ses", et:"yerel"},
   {a:"ses-yon", b:"emel", tur:"ses", et:"yedek"},
   {a:"hermes", b:"state-db", tur:"veri", et:"her tur"},
@@ -509,7 +494,6 @@ const BAGLAR = [
   {a:"z-nabiz-alarm", b:"nabiz", tur:"zaman", et:"pulse"},
   {a:"z-zamanlayici", b:"hermes", tur:"zaman", et:"tur"},
   {a:"z-plan", b:"hermes", tur:"zaman", et:"plan"},
-  {a:"z-vs", b:"voicestudio", tur:"zaman", et:"VRAM"},
   {a:"z-bt", b:"state-db", tur:"zaman", et:"sayım"},
   {a:"z-tekrar", b:"state-db", tur:"zaman", et:"tarama"},
   {a:"comfyui", b:"obsidyen", tur:"medya", et:"üretilen görsel"},/* 09.12 EK */
