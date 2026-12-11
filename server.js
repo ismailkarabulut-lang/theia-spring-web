@@ -9,6 +9,7 @@ import http from 'http';
 import net from 'net';
 import os from 'os';
 import path from 'path';
+import crypto from 'crypto';
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import { fileURLToPath } from 'url';
@@ -167,6 +168,21 @@ function gatewayAnahtari() {
   } catch { return null; }
 }
 const GW_KEY = gatewayAnahtari();
+
+/* Danışman gateway'den DEĞİL doğrudan sağlayıcıdan konuşur: gateway her isteğe kendi ajan
+   sistem promptunu (SOUL + hafıza + skill dizini) ekliyor, 5,7k'lık kanıt paketi 40k+ token'a
+   çıkıyor ve cevap 180 sn'de 600 karakterde kalıyordu (ölçüldü 10.12, iki koşu).
+   Doğrudan çağrı: aynı soru 2,6 sn / 1051 kr. */
+function danisanAnahtari() {
+  try {
+    const env = fs.readFileSync(path.join(process.env.HOME || '/home/ismail', '.hermes', '.env'), 'utf8');
+    const m = env.match(/^DEEPSEEK_API_KEY=(.*)$/m);
+    return m ? m[1].trim() : null;
+  } catch { return null; }
+}
+const DANISAN_KEY = danisanAnahtari();
+const DANISAN_MODEL = process.env.DANISAN_MODEL || 'deepseek-chat';
+const DANISAN_API = 'https://api.deepseek.com/v1/chat/completions';
 const GW_URL = 'http://127.0.0.1:8642/v1/responses';
 
 /* ---- gerçek sistem ölçümü: /proc/cpuinfo + /sys/class/thermal ---- */
@@ -317,6 +333,224 @@ app.post('/api/sohbet', async (req, res) => {
   } catch (e) {
     res.status(502).json({ hata: `sohbet: ${e.message}` });
   }
+});
+
+/* ---- DANIŞMAN (İç Ses): kanıt paketi + tek çağrı ----
+   Hâkim araç kullanmaz. Kanıt paketi burada, deterministik olarak toplanır (DURUM, servisler,
+   erişim sayacı, kod satırları); model yalnız elindeki kanıtı tartar ve yazar.
+   Ölçüldü 10.12: oturum/ajan yolu (araçlı) 195-420 sn sürüyordu, iki koşu 7+ dakikada cevap bile
+   üretmedi. Bu yol 15-40 sn'de bitiyor ve süre modelin tur sayısına bağlı değil. */
+const DANISAN_PROMPT = path.join(KOK, 'danisan-prompt.md');
+const DANISAN_GECMIS = path.join(VERI_DIR, 'danisan-gecmis.jsonl');
+
+function danisanPromptMetni() {
+  return fs.readFileSync(DANISAN_PROMPT, 'utf8').trim();
+}
+
+function satirSay(dizin, uzantilar = ['.ts', '.tsx', '.js', '.jsx']) {
+  let dosya = 0, satir = 0;
+  const gez = (d) => {
+    let girisler = [];
+    try { girisler = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const g of girisler) {
+      const yol = path.join(d, g.name);
+      if (g.isDirectory()) { if (!['node_modules', 'dist', 'build', '.git'].includes(g.name)) gez(yol); }
+      else if (uzantilar.includes(path.extname(g.name))) {
+        try { satir += fs.readFileSync(yol, 'utf8').split('\n').length; dosya += 1; } catch { /* atla */ }
+      }
+    }
+  };
+  gez(dizin);
+  return { dosya, satir };
+}
+
+/* Kanıt paketi: her satır ölçülmüş; ölçülemeyen "okunamadı" diye yazılır. */
+async function danisanKanitPaketi() {
+  const p = [];
+  p.push(`Ölçüm zamanı: ${new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}`);
+
+  try {
+    const durum = fs.readFileSync(path.join(process.env.HOME || '/home/ismail', 'bilissel-takip', 'DURUM.md'), 'utf8').trim();
+    p.push(`--- DURUM.md (tek kaynak, tam metin) ---\n${durum}`);
+  } catch { p.push('--- DURUM.md ---\nokunamadı'); }
+
+  try {
+    const { stdout } = await execFileP('systemctl', ['--user', 'list-units', '--state=active', '--type=service', '--no-legend'], { timeout: 8000 });
+    const birimler = stdout.split('\n').map((s) => s.trim().split(/\s+/)[0]).filter((s) => s && /^(hermes|theia|tailnet|stt|tasarim|cord)/.test(s));
+    p.push(`--- ayakta olan birimler (${birimler.length}) ---\n${birimler.join(' · ')}`);
+  } catch { p.push('--- servisler ---\nokunamadı'); }
+
+  try {
+    const sayac = JSON.parse(fs.readFileSync(path.join(VERI_DIR, 'erisim-sayac.json'), 'utf8'));
+    const toplam = Object.values(sayac).reduce((a, b) => a + b, 0);
+    const ilk = Object.entries(sayac).sort((a, b) => b[1] - a[1]).slice(0, 10)
+      .map(([k, v]) => `${k}=${v}`).join(' · ');
+    p.push(`--- erişim sayacı (toplam ${toplam} tık, en çok 10) ---\n${ilk}`);
+  } catch { p.push('--- erişim sayacı ---\nokunamadı'); }
+
+  const kok = satirSay(path.join(KOK, 'src'));
+  let sunucuSatir = 0;
+  try { sunucuSatir = fs.readFileSync(path.join(KOK, 'server.js'), 'utf8').split('\n').length; } catch { /* yok */ }
+  p.push(`--- kod ---\nsrc: ${kok.dosya} dosya / ${kok.satir} satır · server.js: ${sunucuSatir} satır`);
+
+  const tarih = p.join('\n\n');
+  if (tarih.length > 14000) return tarih.slice(0, 14000) + '\n…(kanıt paketi kırpıldı)';
+  return tarih;
+}
+
+/* Geçmiş: son birkaç soru-cevap kanıt paketine eklenir ki süreklilik gerçek olsun.
+   Kesilmiş (yarim) ve araç çağrısı metni taşıyan kayıtlar hatırlatılmaz. */
+function danisanGecmisBlogu(adet = 4, simdikiSoru = '') {
+  try {
+    if (!fs.existsSync(DANISAN_GECMIS)) return { metin: '', adet: 0 };
+    const satirlar = fs.readFileSync(DANISAN_GECMIS, 'utf8').split('\n').filter(Boolean);
+    const secilen = [];
+    for (let i = satirlar.length - 1; i >= 0 && secilen.length < adet; i--) {
+      let k;
+      try { k = JSON.parse(satirlar[i]); } catch { continue; }
+      if (!k || !k.soru || !k.cevap || k.yarim) continue;
+      if (/DSML/.test(k.cevap)) continue;
+      if (k.soru.trim() === simdikiSoru.trim()) continue;
+      if (secilen.some((s) => s.soru === k.soru)) continue;
+      secilen.push(k);
+    }
+    if (!secilen.length) return { metin: '', adet: 0 };
+    const kes = (s, n) => (s.length > n ? s.slice(0, n).trimEnd() + ' …' : s);
+    const metin = secilen.reverse().map((k) => `S: ${kes(k.soru, 300)}\nC: ${kes(k.cevap.trim(), 700)}`).join('\n\n');
+    return { metin, adet: secilen.length };
+  } catch { return { metin: '', adet: 0 }; }
+}
+
+app.get('/api/danisan/gecmis', (_req, res) => {
+  try {
+    if (!fs.existsSync(DANISAN_GECMIS)) return res.json({ kayitlar: [] });
+    const satirlar = fs.readFileSync(DANISAN_GECMIS, 'utf8').split('\n').filter(Boolean).slice(-60);
+    const kayitlar = satirlar.map((s) => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean).reverse();
+    const tekil = Array.from(new Map(kayitlar.map((k) => [k.soru, k])).values());
+    res.json({ kayitlar: tekil.slice(0, 12), adet: kayitlar.length });
+  } catch (e) {
+    res.status(500).json({ hata: `geçmiş okunamadı: ${e.message}` });
+  }
+});
+
+app.post('/api/danisan', async (req, res) => {
+  const soru = String(req.body?.soru || '').trim();
+  if (!soru) return res.status(400).json({ hata: 'soru boş' });
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  res.on('error', () => { /* soket gitti: akış sürer, cevap yine kaydedilir */ });
+  const yaz = (ad, veri) => {
+    if (res.writableEnded || res.destroyed) return;
+    try { res.write(`event: ${ad}\ndata: ${JSON.stringify(veri)}\n\n`); } catch { /* kapanmış */ }
+  };
+  const basla = Date.now();
+  const iz = (n, ek = '') => console.log(`[danisan] ${n} ${Date.now() - basla}ms ${ek}`);
+
+  let sonMetin = '';
+  let token = 0;
+  // sağlayıcı bitiş işareti ([DONE] ya da finish_reason) görülmeden akış kapanırsa cevap YARIM sayılır
+  let bitisGoruldu = false;
+  let bosalt = null;
+  const durdur = new AbortController();
+  const bekci = setTimeout(() => durdur.abort(), 180000);
+  res.on('close', () => { if (!res.writableEnded) { iz('istemci-ayrildi'); durdur.abort(); } });
+
+  try {
+    const kanit = await danisanKanitPaketi();
+    yaz('adim', { adim: 1, ne: 'kanıt paketi', detay: `${kanit.length} kr · DURUM · servisler · sayaç · kod` });
+    iz('kanit-hazir', `${kanit.length}kr`);
+
+    const gecmis = danisanGecmisBlogu(4, soru);
+    const kanitTam = gecmis.adet
+      ? `${kanit}\n\n--- ÖNCEKİ SORULAR (gerçek geçmiş · danisan-gecmis.jsonl · ${gecmis.adet} kayıt) ---\n${gecmis.metin}`
+      : `${kanit}\n\n--- ÖNCEKİ SORULAR ---\n(yok: bu ilk soru)`;
+    yaz('adim', { adim: 2, ne: 'geçmiş', detay: gecmis.adet ? `${gecmis.adet} önceki soru yüklendi` : 'önceki soru yok' });
+
+    if (!DANISAN_KEY) throw new Error('sağlayıcı anahtarı yok (~/.hermes/.env DEEPSEEK_API_KEY)');
+    const r = await fetch(DANISAN_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${DANISAN_KEY}` },
+      body: JSON.stringify({
+        model: DANISAN_MODEL,
+        stream: true,
+        stream_options: { include_usage: true },
+        max_tokens: 1200,
+        messages: [
+          { role: 'system', content: danisanPromptMetni() },
+          { role: 'user', content: `KANIT PAKETİ (sunucuda ölçüldü, uydurma yok):\n\n${kanitTam}\n\nPATRON'UN SORUSU:\n${soru}` },
+        ],
+      }),
+      signal: durdur.signal,
+    });
+    if (!r.ok || !r.body) {
+      const h = await r.json().catch(() => ({}));
+      throw new Error(h?.error?.message || `gateway HTTP ${r.status}`);
+    }
+    yaz('adim', { adim: 3, ne: 'hâkim', detay: 'kanıt tartılıyor' });
+
+    const okuyucu = r.body.getReader();
+    const cozucu = new TextDecoder();
+    let tampon = '';
+    for (;;) {
+      const { value, done } = await okuyucu.read();
+      if (done) break;
+      tampon += cozucu.decode(value, { stream: true });
+      const bloklar = tampon.split('\n\n');
+      tampon = bloklar.pop() || '';
+      for (const blok of bloklar) {
+        const veriSatiri = blok.split('\n').find((x) => x.startsWith('data: '));
+        if (!veriSatiri) continue;
+        const govde = veriSatiri.slice(6).trim();
+        if (govde === '[DONE]') {
+          // iş bitti: döngüden ÇIK. Kalan varsa 300ms içinde okunur (usage bloğu geç gelebiliyor),
+          // sonra okuyucu kapatılır — soket açık kalsa da istek 180 sn asılı kalmaz.
+          bitisGoruldu = true;
+          if (!bosalt) bosalt = setTimeout(() => { okuyucu.cancel().catch(() => {}); }, 300);
+          break;
+        }
+        let v = {};
+        try { v = JSON.parse(govde); } catch { continue; }
+        const secim = (v.choices || [])[0] || {};
+        const parca = secim.delta?.content || '';
+        if (parca) { sonMetin += parca; yaz('cevap', { parca }); }
+        if (v.usage?.total_tokens) token = Number(v.usage.total_tokens) || 0;
+        if (secim.finish_reason) {
+          bitisGoruldu = true; // finish_reason geldiyse model işini bitirmiş
+          if (!bosalt) bosalt = setTimeout(() => { okuyucu.cancel().catch(() => {}); }, 300);
+        }
+      }
+    }
+    if (bitisGoruldu) iz('bitti', `${sonMetin.length}kr · ${token}tk`);
+  } catch (e) {
+    if (bitisGoruldu) {
+      iz('bitti-gec', `${sonMetin.length}kr · ${token}tk · kapanış: ${e.message}`); // iş bitti, kuyruk hatası önemsiz
+    } else {
+      const kesik = durdur.signal.aborted;
+      iz(kesik ? 'akis-kesildi' : 'hata', `${e.message} · ${sonMetin.length}kr`);
+      yaz('hata', { mesaj: kesik ? 'akış kesildi (istemci ayrıldı ya da süre aşıldı)' : `danışman: ${e.message}` });
+    }
+  } finally {
+    clearTimeout(bekci);
+    if (bosalt) clearTimeout(bosalt);
+  }
+
+  const kayit = { soru, cevap: sonMetin, token, sure: Math.round((Date.now() - basla) / 100) / 10, ts: new Date().toISOString() };
+  if (!bitisGoruldu && sonMetin.trim()) kayit.yarim = true; // sağlayıcı bitiş işareti yoktu: cevap kesilmiş olabilir
+  try {
+    if (sonMetin.trim()) {
+      fs.mkdirSync(path.dirname(DANISAN_GECMIS), { recursive: true });
+      fs.appendFileSync(DANISAN_GECMIS, JSON.stringify(kayit) + '\n');
+      iz('gecmise-yazildi', `${kayit.cevap.length}kr`);
+    }
+  } catch { /* geçmiş yazılamazsa cevap yine gider */ }
+
+  yaz('bitti', { token, sure: kayit.sure, parca: sonMetin.length });
+  try { res.end(); } catch { /* soket yok */ }
 });
 
 app.use((req, res, next) => {

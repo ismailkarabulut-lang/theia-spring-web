@@ -6,10 +6,9 @@ import { Bicim } from './Bicim';
  * İÇ SES — Kaptan 2.0
  * Tasarım kuralı (Patron 29.11): üstte doğal akış, altta bilgi alanı.
  * Düşünce akışı DeepSeek'in reasoning_content'i; canlı akar, katlanabilir.
- * Ses yok — yazılı. Backend: stt-sunucu.py (:8792).
+ * Ses yok — yazılı. Arka uç: kokpit sunucusu /api/danisan (SSE).
+ * Danışmanın kimliği proje kökündeki danisan-prompt.md'de; cevaplar akıcı paragraf, madde yok.
  */
-
-const UC = 'http://127.0.0.1:8792';
 
 interface Asama { adim: number; ne: string; detay: string }
 interface Kayit { soru: string; cevap: string; dusunce: string; token: number; usd: number; parca: number; aday: number; sure: number }
@@ -61,7 +60,7 @@ export const SectorIcSes: React.FC = () => {
   useEffect(() => {
     (async () => {
       try {
-        const r = await fetch(`${UC}/gecmis`, { method: 'POST' });
+        const r = await fetch('/api/danisan/gecmis');
         const d = await r.json();
         const k: Kayit[] = (d.kayitlar || []).map((x: any) => ({
           soru: x.soru, cevap: x.cevap, dusunce: '', token: x.token || 0,
@@ -98,7 +97,7 @@ export const SectorIcSes: React.FC = () => {
     birikim.current = { d: '', c: '' };
 
     try {
-      const yanit = await fetch(`${UC}/sor`, {
+      const yanit = await fetch('/api/danisan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ soru: s }),
@@ -139,8 +138,8 @@ export const SectorIcSes: React.FC = () => {
           else if (ad === 'bitti') {
             bosalt();
             const yeni: Kayit = {
-              soru: s, cevap: '', dusunce: dusunceTum, token: veri.token || 0,
-              usd: veri.usd || 0, parca: veri.parca || 0, aday: veri.aday || 0, sure: veri.sure || 0,
+              soru: s, cevap: ilkCevap, dusunce: dusunceTum, token: veri.token || 0,
+              usd: 0, parca: veri.parca || 0, aday: veri.aday || 0, sure: veri.sure || 0,
             };
             setAsama(null);
             setSonuc(yeni);
@@ -184,7 +183,7 @@ export const SectorIcSes: React.FC = () => {
         <div className="flex items-center gap-2">
           <Radio className={`w-3.5 h-3.5 ${calisiyor ? 'text-[#7C6EF5] animate-pulse' : 'text-white/25'}`} />
           <span className="font-mono text-[10px] font-extrabold tracking-[2.5px] text-white/55">İÇ SES</span>
-          <span className="font-mono text-[9px] text-white/20">KAPTAN 2.0</span>
+          <span className="font-mono text-[9px] text-white/20">DANIŞMAN</span>
         </div>
         {asama && (
           <div className="flex items-center gap-2 ml-2">
@@ -197,8 +196,7 @@ export const SectorIcSes: React.FC = () => {
         )}
         {sonuc && (
           <span className="ml-auto font-mono text-[9px] text-white/25">
-            {sonuc.parca}{sonuc.aday ? `/${sonuc.aday}` : ''} parça
-            {sonuc.sure ? ` · ${sonuc.sure}s` : ''} · {sonuc.token} token · ${sonuc.usd.toFixed(5)}
+            {sonuc.sure ? `${sonuc.sure}s` : ''}{sonuc.token ? ` · ${sonuc.token} token` : ''}
           </span>
         )}
       </div>
@@ -209,11 +207,11 @@ export const SectorIcSes: React.FC = () => {
           <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
             <Sparkles className="w-5 h-5 text-white/15" />
             <p className="text-[13px] text-white/35 max-w-[460px] leading-relaxed">
-              Arşivine bakar, geçmişi ve bugünü tartar, sonra ne olacağını senaryolarla söyler.
-              Kesinlik iddiası yok — yorum üretir.
+              Fikrini alır, taşıyıcı iddialarını ayırır, kanıtı varsa gösterir, yoksa "ölçmedim" der.
+              Sonunda hüküm verir: sağlam, şartlı sağlam ya da zayıf.
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-2 max-w-[620px]">
-              {['Bu hafta ne yaptım?', 'Açık işlerin gerçek durumu ne?', 'Nerede aynı hatayı tekrar ediyorum?', 'Önümüzdeki ay beni ne bekliyor?'].map((o) => (
+              {['Danışmanı ayrı servis yapmak doğru mu?', 'Kokpit tek kişi için fazla mı büyük?', 'Fikrimi bilimsel olarak sına', 'Nerede aynı hatayı tekrar ediyorum?'].map((o) => (
                 <button key={o} type="button" onClick={() => { setSoru(o); sor(o); }}
                   className="rounded-full border border-white/10 px-3 py-1.5 text-[12px] text-white/40 hover:text-white/80 hover:border-white/25 transition-colors">
                   {o}
@@ -253,7 +251,7 @@ export const SectorIcSes: React.FC = () => {
                       : asama?.adim === 4 ? 'text-[#E8B86D] border-[#E8B86D]/30'
                       : 'text-white/30 border-white/10'
               }`}>
-                {sonuc ? 'DENETLENMİŞ ✓' : asama?.adim === 4 ? 'DENETLENMİŞ · YAZIYOR' : 'TASLAK · DENETİM SÜRÜYOR'}
+                {sonuc ? 'DANIŞMAN' : 'YAZIYOR'}
               </span>
             </div>
             <div className="max-w-[68ch] text-[15.5px] leading-[1.72] text-white/[0.88] break-words">

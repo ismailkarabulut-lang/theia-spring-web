@@ -341,11 +341,11 @@ const DUGUMLER = [
    cikti:"Grafik görünüm, aranabilir not."},
 
   {id:"danisman", ad:"İÇ SES / DANIŞMAN", grup:"g-cekirdek", renk:"#F2C14E", rol:"servis · danışman",
-   ozet:"stt-sunucu · :8792",
-   nedir:"~/projeler + stt-sunucu.service · stt-sunucu.py (faster-whisper, model bellekte) · :8792.",
-   ise:"Sesi yazıya çevirir (STT) ve ayrı bir danışman hattı sunar; kokpit ve Spring buradan beslenir.",
-   veri:"Mikrofon kaydı (kokpit /api/stt) · danışman sorusu (POST /sor, SSE).",
-   isle:"faster-whisper ile çözümleme; danışman cevabı aşamalı akar (tara → süz → düşün → denetle).",
+   ozet:"kokpit · /api/danisan",
+   nedir:"theia-spring-web/server.js · /api/danisan (SSE) · oturum kimliği danisan-prompt.md. :8792 artık yalnız STT.",
+   ise:"Fikri kanıtla sınar: DURUM, hafıza, proje dosyaları ve gerektiğinde web; hüküm akıcı paragrafla yazılır. STT ayrı hat (stt-sunucu :8792).",
+   veri:"Danışman sorusu: POST /api/danisan (SSE: adim · dusunce · cevap · bitti).",
+   isle:"Gateway oturumu (system_prompt = danışman kimliği) araçları çalıştırır; cevap parça parça akar, geçmiş data/danisan-gecmis.jsonl.",
    cikti:"Metin + akan yanıt; akışın sonunda zaman zaman ConnectionResetError(104)."},
 
   {id:"tasarim-dili", ad:"TASARIM DİLİ", grup:"g-cekirdek", renk:"#F2C14E", rol:"sayfa · referans",
