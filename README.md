@@ -18,6 +18,8 @@ TypeScript source, ~4.5k lines of hand-written dashboard HTML.
 - **Speech bridges** — `/api/tts` and `/api/stt` proxy a local voice server, so the phone gets real
   speech in and out without a cloud round trip.
 - **Advisor queue** — `/api/danisan` keeps a rolling decision log (`data/danisan-gecmis.jsonl`).
+  The model is `DANISAN_MODEL`: `deepseek-chat` (DeepSeek) or `grok-4.7` (xAI, `api.x.ai`, same
+  OpenAI-compatible shape).
 
 ## Endpoints
 

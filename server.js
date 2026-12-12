@@ -173,16 +173,21 @@ const GW_KEY = gatewayAnahtari();
    sistem promptunu (SOUL + hafıza + skill dizini) ekliyor, 5,7k'lık kanıt paketi 40k+ token'a
    çıkıyor ve cevap 180 sn'de 600 karakterde kalıyordu (ölçüldü 10.12, iki koşu).
    Doğrudan çağrı: aynı soru 2,6 sn / 1051 kr. */
-function danisanAnahtari() {
+function danisanAnahtari(ad = 'DEEPSEEK_API_KEY') {
   try {
     const env = fs.readFileSync(path.join(process.env.HOME || '/home/ismail', '.hermes', '.env'), 'utf8');
-    const m = env.match(/^DEEPSEEK_API_KEY=(.*)$/m);
+    const m = env.match(new RegExp('^' + ad + '=(.*)$', 'm'));
     return m ? m[1].trim() : null;
   } catch { return null; }
 }
-const DANISAN_KEY = danisanAnahtari();
+/* 12.12: sağlayıcı model adından seçilir — "grok-*" ise xAI (api.x.ai/v1, OpenAI uyumlu),
+   değilse DeepSeek. Grok for Builders kapsamındaki Ultra aynı anahtarla API veriyor. */
 const DANISAN_MODEL = process.env.DANISAN_MODEL || 'deepseek-chat';
-const DANISAN_API = 'https://api.deepseek.com/v1/chat/completions';
+const DANISAN_GROK = DANISAN_MODEL.toLowerCase().startsWith('grok');
+const DANISAN_KEY = danisanAnahtari(DANISAN_GROK ? 'XAI_API_KEY' : 'DEEPSEEK_API_KEY');
+const DANISAN_API = DANISAN_GROK
+  ? 'https://api.x.ai/v1/chat/completions'
+  : 'https://api.deepseek.com/v1/chat/completions';
 const GW_URL = 'http://127.0.0.1:8642/v1/responses';
 
 /* ---- gerçek sistem ölçümü: /proc/cpuinfo + /sys/class/thermal ---- */
