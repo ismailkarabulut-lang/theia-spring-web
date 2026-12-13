@@ -801,11 +801,35 @@ app.get('/bag/:kimlik', async (req, res) => {
 
 /* Tek kaynak (08.12): bu iki sayfa public/'ten sunulur. dist/'teki kopyalar bayatlıyordu
    (ekosistem haritası dist'te 07.12, public'te 08.12 durumunu gösteriyordu) → kopya tutulmaz. */
-for (const sayfa of ['theia-ekosistem.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html']) {
+/* ── ZİHİN KÜMESİ (13.12): state.db oturumları → konu kümeleri; canlı sergi sayfası.
+   Veri ayrı betikte üretilir (node'da sqlite bağlayıcısı yok); 5 dakikadan eskiyse tazelenir. */
+const ZIHIN_VERI = path.join(process.env.HOME || '/home/ismail', 'bilissel-takip', 'zihin', 'zihin-veri.json');
+const ZIHIN_BETIK = path.join(process.env.HOME || '/home/ismail', '.hermes', 'scripts', 'zihin-veri.py');
+let zihinUretiyor = null;
+
+app.get('/api/zihin', async (_req, res) => {
+  try {
+    let yas = Infinity;
+    try { yas = Date.now() - fs.statSync(ZIHIN_VERI).mtimeMs; } catch { /* dosya yok */ }
+    if (yas > 5 * 60 * 1000) {
+      if (!zihinUretiyor) {
+        zihinUretiyor = execFileP('python3', [ZIHIN_BETIK], { timeout: 90000 })
+          .finally(() => { zihinUretiyor = null; });
+      }
+      await zihinUretiyor.catch(() => {});
+    }
+    res.type('application/json').send(fs.readFileSync(ZIHIN_VERI, 'utf8'));
+  } catch (e) {
+    res.status(503).json({ hata: `zihin verisi okunamadı: ${e.message}` });
+  }
+});
+
+for (const sayfa of ['theia-ekosistem.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html', 'zihin.html']) {
   app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
 }
 /* 13.12: kısa yol — sesli iletişim ekranı */
 app.get('/ses', (_req, res) => res.sendFile(path.join(KOK, 'public', 'ses.html')));
+app.get('/zihin', (_req, res) => res.sendFile(path.join(KOK, 'public', 'zihin.html')));
 
 /* ---- /api/sistem — PC yükü (HUD ekranı). Uydurma sayı yok: kaynak okunamazsa null döner. ---- */
 let _statOnce = null, _agOnce = null, _pahali = { t: 0, d: {} };
