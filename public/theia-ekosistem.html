@@ -23,9 +23,9 @@
   .dugum.arama .kutu{stroke:#F2C14E;stroke-width:2.4}
   .dugum .serit{stroke-width:4}
   .dugum .kutu,.dugum .serit{shape-rendering:geometricPrecision}
-  .dugum .ad{fill:#F2F6FD;font-size:13.5px;font-weight:650;letter-spacing:.2px}
-  .dugum .rol{fill:var(--soluk);font-size:9px;letter-spacing:.6px;text-transform:uppercase}
-  .dugum .ozet{fill:#B7C4D6;font-size:11px}
+  .dugum .ad{fill:#F2F6FD;font-size:19px;font-weight:700;letter-spacing:.3px}
+  .dugum .rol{fill:var(--soluk);font-size:10.5px;letter-spacing:.7px;text-transform:uppercase}
+  .dugum .ozet{fill:#C2CEE0;font-size:13px}
   .dugum .alan{fill:#9FB0C6;font-size:10.2px;line-height:1.3}
   .dugum .alan b{fill:#DCE7F6;font-weight:600}
 
@@ -593,34 +593,52 @@ function sar(metin, genislik) {   // kaba satır sarma (SVG text sarar mı diye 
 }
 
 /* ---------- çizim ---------- */
-const DX = 430, DY = 26, IC_PAD = 22, DUG_W = 400;
+const DX = 265, DY = 18, IC_PAD = 14, DUG_W = 250;
 
 function dugumH(d) {
-  const gen = Math.floor(d.w / 6.6);
-  let h = 56;
-  h += sar(d.ozet || "", gen).length * 13 + 8;
-  [d.nedir, d.ise, d.veri, d.isle, d.cikti].forEach(m => {
-    h += sar(m || "", gen).length * 12.5 + 14;
-  });
-  return Math.max(120, Math.round(h));
+  const gen = Math.floor(d.w / 6.2);
+  const oz = Math.min(2, sar(d.ozet || "", gen).length);
+  return 64 + oz * 14;
 }
 
 function yerles() {
   DUGUMLER.forEach(d => { d.w = DUG_W; d.h = dugumH(d); });
+  // 1) grup iç yerleşimi (görece) + boyut
   GRUPLAR.forEach(g => {
     const uye = DUGUMLER.filter(d => d.grup === g.id);
+    g._uye = uye; g._kolon = Math.max(1, g.k || 1);
     if (!uye.length) { g.gen = 0; g.yuk = 0; return; }
-    const kolon = g.k || 1;
-    const satir = Math.ceil(uye.length / kolon);
-    const kolonY = new Array(kolon).fill(g.y + 46);
-    uye.forEach((d, i) => {
-      const kk = Math.floor(i / satir), sr = i % satir;
+    const satir = Math.ceil(uye.length / g._kolon); g._satir = satir;
+    const yukler = [];
+    for (let c = 0; c < g._kolon; c++) {
+      let hh = 46;
+      for (let i = c * satir; i < Math.min(uye.length, (c + 1) * satir); i++) hh += uye[i].h + DY;
+      yukler.push(hh);
+    }
+    g.gen = IC_PAD * 2 + (g._kolon - 1) * DX + DUG_W;
+    g.yuk = Math.max(...yukler) + 10;
+  });
+  // 2) grupları 3 sütuna paketle (mantıklı dağıtım; elle x yok)
+  const KOLONLAR = [["g-patron","g-arayuz","g-zaman"], ["g-kopru","g-donanim"], ["g-cekirdek","g-uretim"]];
+  const BOS = 60; let cx = 0;
+  KOLONLAR.forEach(sut => {
+    const gs = sut.map(id => GRUPLAR.find(g => g.id === id)).filter(g => g && g.gen);
+    if (!gs.length) return;
+    const geni = Math.max(...gs.map(g => g.gen));
+    let cy = 0;
+    gs.forEach(g => { g.x = cx; g.y = cy; cy += g.yuk + BOS; });
+    cx += geni + BOS;
+  });
+  // 3) düğümleri mutlak konuma yerleştir
+  GRUPLAR.forEach(g => {
+    if (!g._uye || !g._uye.length) return;
+    const kolonY = new Array(g._kolon).fill(g.y + 46);
+    g._uye.forEach((d, i) => {
+      const kk = Math.floor(i / g._satir);
       d.x = g.x + IC_PAD + kk * DX;
       d.y = kolonY[kk];
       kolonY[kk] += d.h + DY;
     });
-    g.gen = IC_PAD * 2 + (kolon - 1) * DX + DUG_W;
-    g.yuk = Math.max(...kolonY) - g.y + 10;
   });
 }
 
@@ -667,8 +685,8 @@ function ciz() {
     const g = el("g", {class: "dugum", "data-id": d.id, transform: `translate(${d.x},${d.y})`});
     g.appendChild(el("rect", {class: "kutu", width: d.w, height: d.h, rx: 11}));
     g.appendChild(el("rect", {class: "serit", x: 0, y: 10, width: 3.5, height: d.h - 20, rx: 2, fill: d.renk}));
-    g.appendChild(yazi(14, 22, "ad", d.ad));
-    g.appendChild(yazi(14, 37, "rol", d.rol));
+    g.appendChild(yazi(12, 30, "ad", d.ad));
+    g.appendChild(yazi(12, 48, "rol", d.rol));
 
     /* canlı durum: sağ üstte nokta + gecikme/etiket */
     const daire = el("circle", {cx: d.w - 16, cy: 17, r: 4.6, fill: "#39445A"});
@@ -678,31 +696,11 @@ function ciz() {
     g.appendChild(durumG);
     CANLI_REF[d.id] = {daire, yazi: dYazi};
 
-    const gen = Math.floor(d.w / 6.6);
-    let y = 52;
-    sar(d.ozet || "", gen).forEach((sat) => {
-      g.appendChild(yazi(14, y, "ozet", sat));
-      y += 13;
-    });
-    y += 8;
-    [["NEDİR", d.nedir], ["NE İŞE YARAR", d.ise], ["VERİ", d.veri],
-     ["İŞLER", d.isle], ["ÇIKTI", d.cikti]].forEach(([bas, metin]) => {
-      const satirlar = sar(metin || "", gen);
-      satirlar.forEach((sat, i) => {
-        if (i === 0) {
-          const t = el("text", {x: 14, y: y, class: "alan"});
-          const b1 = el("tspan", {fill: "#7E8DA2", "font-size": 9.5, "letter-spacing": "1"});
-          b1.textContent = bas + "  ";
-          const b2 = el("tspan", {fill: "#A9B8CC"});
-          b2.textContent = sat;
-          t.appendChild(b1); t.appendChild(b2);
-          g.appendChild(t);
-        } else {
-          g.appendChild(yazi(14, y, "alan", sat));
-        }
-        y += 12.5;
-      });
-      y += 4;
+    const gen = Math.floor(d.w / 6.2);
+    let y = 66;
+    sar(d.ozet || "", gen).slice(0, 2).forEach((sat) => {
+      g.appendChild(yazi(12, y, "ozet", sat));
+      y += 14;
     });
 
     g.addEventListener("click", ev => { ev.stopPropagation(); sec(d.id); });
@@ -726,7 +724,7 @@ function sigdir() {
   const maxY = Math.max(...GRUPLAR.filter(g => g.gen).map(g => g.y + g.yuk)) + 40;
   const gen = Math.max(1, maxX - minX), yuk = Math.max(1, maxY - minY);
   k = Math.min((W - 24) / gen, (H - 96) / yuk);
-  k = Math.max(0.15, Math.min(1.6, k));
+  k = Math.max(0.15, Math.min(2.4, k));
   tx = -minX * k + (W - gen * k) / 2;
   ty = -minY * k + 70;
   olcekUygula();
@@ -955,6 +953,8 @@ async function canliDongu() {
 
 canliDongu();
 setInterval(canliDongu, 2000);
+
+setTimeout(()=>{try{sigdir()}catch(e){}},30);
 </script>
 </body>
 </html>
