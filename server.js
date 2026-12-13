@@ -990,6 +990,7 @@ function pulseOku() {
 
 app.get('/api/ekosistem', async (req, res) => {
   res.set('Cache-Control', 'no-store');
+  res.set('Access-Control-Allow-Origin', '*');   /* 14.12: masaüstü HTML (file://) canlı okuyabilsin */
   const simdi = Date.now();
   if (_ekoCache.veri && simdi - _ekoCache.t < 1500) return res.json(_ekoCache.veri);
   try {
