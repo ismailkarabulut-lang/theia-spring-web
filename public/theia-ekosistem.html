@@ -179,7 +179,7 @@ const DUGUMLER = [
   /* ---------- KOKPİT ---------- */
   {id:"kokpit", ad:"KOKPİT", grup:"g-arayuz", renk:"#2BD9C3", rol:"arayüz · PC",
    ozet:"PC'deki Theia",
-   nedir:"PC'de çalışan Theia. ~/projeler/theia-spring-web · node · :8791 (server.js 718 satır).",
+   nedir:"PC'de çalışan Theia. ~/projeler/theia-spring-web · node · :8791 (server.js 1010 satır).",
    ise:"Masaüstü arayüzü: harita, ekran koruyucu, canlı durum. PC'ye aittir, telefondan erişime açılmaz.",
    veri:"Nabız /pulse ve /data uçları; elle taşınan konumlar (data/harita-konumlar.json).",
    isle:"Statik sayfaları sunar, harita konumlarını kaydeder (POST /api/harita/konumlar).",
@@ -203,8 +203,8 @@ const DUGUMLER = [
 
   /* ---------- SPRING ---------- */
   {id:"spring", ad:"SPRING", grup:"g-arayuz", renk:"#2BD9C3", rol:"ürün · telefon",
-   ozet:"telefondaki Theia · v2.13",
-   nedir:"Android uygulaması · Kotlin · 60 .kt · paket com.example · APK 44 MB (arm64).",
+   ozet:"telefondaki Theia · v2.45",
+   nedir:"Android uygulaması · Kotlin · 62 .kt · paket com.example · APK 46 MB (arm64).",
    ise:"Telefondaki Theia: sohbet, ses, harita, görev, telefon kontrolü.",
    veri:"Hermes gateway (Tailscale 100.119.146.1:8643), nabız :8777, kendi Room DB'si.",
    isle:"Compose UI + ViewModel + Room; model 'hermes'. Ekranlar tek Box katmanı içinde.",
@@ -212,7 +212,7 @@ const DUGUMLER = [
 
   {id:"spring-sohbet", ad:"SOHBET EKRANLARI", grup:"g-arayuz", renk:"#2BD9C3", rol:"ekran · spring",
    ozet:"ChatSade / Chat",
-   nedir:"ChatSadeScreen.kt, ChatScreen.kt, HermesBolumu.kt.",
+   nedir:"ChatSadeScreen.kt (güncel) + ChatScreen.kt (legacy, paralel) + HermesBolumu.kt.",
    ise:"Yazışma, akış gösterimi, oturum seçme/silme.",
    veri:"Hermes gateway SSE akışı; Room'daki sessions/messages.",
    isle:"isStreaming ve hermesProgressText'e bağlı gösterge; oturum yoksa en yenisini açar.",
@@ -261,9 +261,9 @@ const DUGUMLER = [
   {id:"spring-api", ad:"API KATMANI", grup:"g-arayuz", renk:"#2BD9C3", rol:"modül · spring",
    ozet:"model yedeği · güncelleme",
    nedir:"GeminiFallbackService, Guncelleyici, TelefonAksiyon, SesDilim, SesTanima.",
-   ise:"Model düşerse yedeğe geçer; APK'yı nabızdan günceller; telefon eylemlerini yürütür.",
+   ise:"Model düşerse yedeğe geçer; APK'yı nabızdan günceller; telefon eylemlerini yerelden yürütür (aç/kaydır/tıkla/yaz).",
    veri:"Gemini API (anahtar APK'ya gömülü, .env'den), nabız /surum.json ve /apk/, telefon izinleri.",
-   isle:"Model zinciri 404/503'te sıradakine geçer; parmak izi karşılaştırmasıyla güncelleme kararı.",
+   isle:"Sesli/yazılı komut önce TelefonAksiyon'da yerelden denenir (erişilebilirlikle aç/kaydır/tıkla/yaz); tutmazsa modele gider. Model zinciri 404/503'te sıradakine geçer; güncelleme parmak izi karşılaştırmasıyla.",
    cikti:"Yanıt ya da yeni sürüm kurulumu."},
 
   /* ---------- KÖPRÜ ---------- */
@@ -272,7 +272,7 @@ const DUGUMLER = [
    nedir:"Özel ağ. PC: theia-loq 100.119.146.1 · telefon: redmi-note-15-pro 100.127.91.26.",
    ise:"Telefonla PC arasındaki tek yol; ev Wi-Fi'ı olmadan da bağlantı kurar.",
    veri:"—",
-   isle:"Doğrudan bağlantı kurar (direct 192.168.1.110:52753); uykuya düşerse ping timeout.",
+   isle:"Doğrudan bağlantı kurar (direct IP:port dinamik — her oturumda değişir, tailscale status ile okunur); uykuya düşerse ping timeout.",
    cikti:"8643 ve 8777 portlarına erişim."},
 
   {id:"nabiz", ad:"NABIZ SUNUCUSU", grup:"g-kopru", renk:"#6C8CFF", rol:"sunucu · köprü",
@@ -288,8 +288,8 @@ const DUGUMLER = [
    nedir:"/erisim/komut-ekle, /erisim/komut, /erisim/sonuc.",
    ise:"PC'nin telefondan bir şey yapmasını istediği tek yol.",
    veri:"PC tarafından kuyruğa eklenen komutlar.",
-   isle:"Kilitli kuyruk; türler: tikla (yol), yaz (metin), kaydir (yon), geri, ac (paket).",
-   cikti:"{\"id\":n,\"ok\":bool,\"not\":\"...\"} — beşi de ölçümle doğrulandı (yaz: odak bulunamazsa ok:false)."},
+   isle:"Kilitli kuyruk; 9 tür: tikla (düğüm yolu), tiklaMetin (görünen yazı), yaz (odaklı alana metin), dokun (x,y), surukle (jest), odakla, kaydir (asagi/yukari/saga/sol), geri, ac (paket). Sesli komutlar da bu kanalı yerelden çağırır.",
+   cikti:"{\"id\":n,\"ok\":bool,\"not\":\"...\"} — her tür ölçümle doğrulandı (yaz: odak bulunamazsa ok:false)."},
 
   {id:"nabiz-apk", ad:"APK · SÜRÜM", grup:"g-kopru", renk:"#6C8CFF", rol:"uç · yayın",
    ozet:"/apk/ + /surum.json",
@@ -309,20 +309,13 @@ const DUGUMLER = [
    cikti:"Yanıt metni, dosya, komut çıktısı, ses."},
 
   {id:"state-db", ad:"STATE.DB", grup:"g-cekirdek", renk:"#F2C14E", rol:"veri · arşiv",
-   ozet:"48 tablo · tüm oturumlar",
+   ozet:"46 tablo · tüm oturumlar",
    nedir:"~/.hermes/state.db — her turun kaydı (kullanıcı, asistan, araç çıktıları).",
    ise:"Hafızanın ham kaynağı; arama, ayna, sayım buradan.",
    veri:"Her mesaj ve araç çağrısı.",
    isle:"SQLite + FTS5 (messages_fts). Sıkıştırma/arşiv ayrı tablolarda.",
    cikti:"session_search sonuçları, telefondaki 'ayna', rakamlar."},
 
-  {id:"hindsight", ad:"HINDSIGHT", grup:"g-cekirdek", renk:"#F2C14E", rol:"hafıza",
-   ozet:"anı bankası · 05:10 zinciri",
-   nedir:"Oturumlar arası anı bankası (plugin, bank: hermes).",
-   ise:"Uzun vadeli hatırlama: 'geçen ay ne karar verdik' sorusunun kaynağı.",
-   veri:"Günlük zincir (sahne-gunluk.timer 05:10, en fazla 20 tur).",
-   isle:"Anı çıkarımı + özetleme; auto_retain ve auto_recall kapalı (yavaşlatıyordu).",
-   cikti:"hindsight_recall/reflect yanıtları."},
 
   {id:"yerel-bellek", ad:"YEREL BELLEK", grup:"g-cekirdek", renk:"#F2C14E", rol:"hafıza · yerel",
    ozet:"bellek_ara / bellek_yaz",
@@ -383,8 +376,8 @@ const DUGUMLER = [
    cikti:"MP3."},
 
   {id:"comfyui", ad:"COMFYUI", grup:"g-uretim", renk:"#B47CFF", rol:"üretim · görsel",
-   ozet:"kurulu · çalışmıyor",
-   nedir:"ComfyUI kurulumu (~/araclar/ComfyUI) — dizin var, süreç/port yok (ölçüldü 09.12).",
+   ozet:"kurulu · elle açılır",
+   nedir:"ComfyUI kurulumu (~/araclar/ComfyUI) · :8188 · 0.47.0. İstendiğinde elle açılır; boştayken kapanabilir.",
    ise:"Görsel/video üretimi; sahne ve klip işlerinin alt motoru (istendiğinde elle açılır).",
    veri:"Prompt + model dosyaları.",
    isle:"Düğüm grafiği (workflow) ile difüzyon; VRAM'i VoiceStudio ile paylaşır (bonsai kaldırıldı 09.12).",
@@ -445,7 +438,7 @@ const DUGUMLER = [
   {id:"donanim", ad:"DONANIM", grup:"g-arayuz", renk:"#2BD9C3", rol:"çizim · kokpit",
    ozet:"ölçülendirilmiş teknik çizim",
    nedir:"public/donanim.html (5.185 b) + public/donanim.svg (66.582 b) — kokpitin 03 numaralı sektörü.",
-   ise:"Diskin ve kızağın ölçülü görünüşlerini gösterir (FRONT/RIGHT/TOP/ISOMETRIC).",
+   ise:"Eski makinenin (theia-core) 2.5\" diski ve kızağının ölçülü çizimi (FRONT/RIGHT/TOP/ISOMETRIC). Mevcut Lenovo LOQ NVMe (SN5000S) — bu çizim tarihsel örnektir.",
    veri:"Statik SVG; Sculta v0.4.6 CAD çıktısı (units mm).",
    isle:"Gövde box(100,45×69,85×9,5)|bevel · kızak 130×100×3 + 4× M3 (r 1,6). MESH V=295 F=584, WATERTIGHT.",
    cikti:"Ölçekli çizim + 4 bilgi kartı."},
@@ -480,7 +473,6 @@ const BAGLAR = [
   {a:"ses-yon", b:"voicestudio", tur:"ses", et:"yerel"},
   {a:"ses-yon", b:"emel", tur:"ses", et:"yedek"},
   {a:"hermes", b:"state-db", tur:"veri", et:"her tur"},
-  {a:"hermes", b:"hindsight", tur:"veri", et:"anı"},
   {a:"hermes", b:"yerel-bellek", tur:"veri", et:"not"},
   {a:"hermes", b:"ses-yon", tur:"ses", et:"sesli yanıt"},
   {a:"kokpit", b:"danisman", tur:"ses", et:"/api/stt"},
@@ -533,7 +525,7 @@ const KANAL = {
   "spring-veri": "room", "spring-erisim": "erisim",   /* 09.12: nabıza "erisim" anahtarı eklendi (son rapor yaşı) */
   "nabiz": "__kendisi", "nabiz-komut": "komut", "nabiz-apk": "apk",   /* 09.12: /erisim kuyruğu + /surum.json ölçümü */
   "tailscale": "tailscale",
-  "hermes": "hermes", "state-db": "state", "hindsight": "db", "yerel-bellek": "memory",
+  "hermes": "hermes", "state-db": "state", "yerel-bellek": "memory",
   "danisman": "persona", "ses-yon": "tts",
   "hud": "hud", "tasarim-dili": "tasarim", "voicestudio": "vs",        /* 09.12: port/HTTP ölçümleri */
   "z-zamanlayici": "timer", "z-plan": "timer", "z-nabiz-alarm": "timer",
