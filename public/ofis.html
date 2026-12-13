@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theia · Sistem Modu</title>
+<style>
+  :root{
+    --sky1:#8fd4f2; --sky2:#cfeaf8; --ink:#20283c; --panel:#232a3f; --panel2:#2b3350;
+    --gold:#e9c46a; --gold2:#b98a2e; --line:#0e1322; --txt:#eaf1ff; --dim:#9fb0c6;
+    --green:#54c66b; --red:#e8556e; --blue:#5aa0e6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;
+    font-family:"Courier New",ui-monospace,monospace;font-weight:700;
+    background:linear-gradient(180deg,var(--sky1),var(--sky2) 60%,#bfe3c0);}
+  /* şehir silueti */
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(70px 34px at 12% 16%,#ffffffd0,transparent 72%),
+      radial-gradient(90px 42px at 30% 10%,#ffffffb0,transparent 72%),
+      radial-gradient(64px 30px at 80% 14%,#ffffffc0,transparent 72%),
+      linear-gradient(180deg,transparent 64%,#a9d39a 64%,#8fc47e 100%);
+    background-repeat:no-repeat}
+  #app{position:relative;z-index:1;height:100%;max-width:1020px;margin:0 auto;
+    padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+  /* pankart */
+  #banner{background:var(--line);border:4px solid var(--gold2);border-radius:12px;
+    padding:10px 14px;text-align:center;color:#fff;
+    box-shadow:0 6px 0 #0005, inset 0 0 0 3px #00000055}
+  #banner h1{margin:0;font-size:clamp(18px,2.6vw,30px);letter-spacing:2px;
+    color:#fff;text-shadow:2px 2px 0 #000,0 0 10px #fff4}
+  #banner h1 span{color:var(--gold)}
+  #banner .sub{font-size:clamp(9px,1.1vw,13px);color:var(--gold);letter-spacing:3px;margin-top:2px}
+  /* grid */
+  #grid{flex:1;display:grid;gap:10px;grid-template-columns:220px 1fr 230px;min-height:0;align-items:stretch}
+  .col{display:flex;flex-direction:column;gap:10px;min-height:0;justify-content:space-between}
+  .panel{background:var(--panel);border:3px solid var(--gold2);border-radius:8px;padding:8px;
+    box-shadow:0 3px 0 #0006, inset 0 0 0 2px #ffffff0d;color:var(--txt);min-height:0}
+  .chip{display:inline-block;background:var(--gold);color:#241c2f;font-size:11px;letter-spacing:1px;
+    padding:2px 8px;border-radius:4px;border:2px solid #0006;text-transform:uppercase}
+  .panel h2{margin:0 0 8px;font-size:12px;color:var(--gold);letter-spacing:1.5px;text-transform:uppercase}
+  /* stat satırları */
+  .stat{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:11px;color:#cfd8ea}
+  .stat .nm{width:52px;color:#aeb8cc}
+  .bar{flex:1;height:12px;background:#131a2b;border:2px solid #0008;border-radius:3px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:var(--green)}
+  .stat .val{width:38px;text-align:right;color:#fff}
+  /* orta: odalar */
+  #rooms{display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-auto-rows:1fr;align-content:stretch;min-height:0}
+  .room{background:linear-gradient(180deg,#3a2f4b,#2a2338);border:3px solid var(--gold2);
+    border-radius:8px;padding:6px;position:relative;box-shadow:0 3px 0 #0006,inset 0 0 0 2px #ffffff0a;
+    display:flex;flex-direction:column;justify-content:center}
+  .room .rt{position:absolute;top:-9px;left:8px;background:#0c1b30;color:#bfe3ff;
+    font-size:10px;letter-spacing:1px;padding:1px 7px;border:2px solid var(--gold2);border-radius:4px;
+    text-transform:uppercase}
+  .room .body{display:flex;gap:8px;align-items:center;margin-top:6px}
+  .room canvas{width:96px;height:64px;image-rendering:pixelated;background:#191426;
+    border:2px solid #0007;border-radius:4px}
+  .room .info{flex:1;min-width:0}
+  .room .st{font-size:11px;color:var(--green);letter-spacing:.5px}
+  .room .st.err{color:var(--red)}
+  .room .dt{font-size:9.5px;color:var(--dim);margin-top:3px;line-height:1.35;word-break:break-word}
+  /* başarımlar */
+  .ach{display:flex;justify-content:space-between;font-size:10.5px;color:#cfd8ea;margin:5px 0}
+  .ach i{font-style:normal;color:var(--green)}
+  .ach i.no{color:#5a6579}
+  /* xp */
+  .xpbar{height:14px;background:#131a2b;border:2px solid #0008;border-radius:3px;overflow:hidden;margin-top:4px}
+  .xpbar > i{display:block;height:100%;background:linear-gradient(90deg,#5aa0e6,#bfe3ff)}
+  #foot{text-align:center;color:#3a2f4b;font-size:11px;letter-spacing:2px;background:#ffffffb0;
+    border:3px solid var(--gold2);border-radius:8px;padding:4px}
+  @media(max-width:820px){#grid{grid-template-columns:1fr}#rooms{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="banner"><h1>THEIA <span>SİSTEM MODU</span></h1><div class="sub">HER GÜN BİR ADIM YUKARI</div></div>
+
+  <div id="grid">
+    <div class="col">
+      <div class="panel">
+        <h2>DURUM</h2>
+        <div class="stat"><span class="nm">CPU</span><div class="bar"><i id="b-cpu"></i></div><span class="val" id="v-cpu">—</span></div>
+        <div class="stat"><span class="nm">RAM</span><div class="bar"><i id="b-ram"></i></div><span class="val" id="v-ram">—</span></div>
+        <div class="stat"><span class="nm">DİSK</span><div class="bar"><i id="b-disk"></i></div><span class="val" id="v-disk">—</span></div>
+        <div class="stat"><span class="nm">ISI</span><div class="bar"><i id="b-isi"></i></div><span class="val" id="v-isi">—</span></div>
+      </div>
+      <div class="panel">
+        <h2>BUGÜNKÜ GÖREV</h2>
+        <div style="font-size:11px;color:#cfd8ea;line-height:1.5">Hatasız gün geçir<br>
+          <span id="quest" style="color:var(--green);font-size:13px">0 / 1</span></div>
+      </div>
+    </div>
+
+    <div id="rooms"></div>
+
+    <div class="col">
+      <div class="panel">
+        <h2>BAŞARIMLAR</h2>
+        <div id="ach"></div>
+      </div>
+      <div class="panel">
+        <h2>SİSTEM XP</h2>
+        <div style="font-size:10.5px;color:#cfd8ea" id="xp-t">—</div>
+        <div class="xpbar"><i id="xp" style="width:10%"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="foot">BU BİR YARIŞ DEĞİL · SENİN YOLUN ★</div>
+</div>
+
+<script>
+"use strict";
+const GRUP=[
+  ["PATRON",   ["kaptan","laptop"], "reading"],
+  ["ARAYÜZLER",["spring","screens","room","stream"], "browsing"],
+  ["ZAMANLI İŞLER",["timer"], "running"],
+  ["KÖPRÜ",    ["tailscale"], "typing"],
+  ["TELEFON",  ["redmi"], "typing"],
+  ["ÇEKİRDEK", ["hermes","state","memory","db","soul"], "running"],
+  ["SES · ÜRETİM",["tts"], "typing"]
+];
+const ACH=[
+  ["hermes","Gateway aktif"],["nabiz_self","Nabız ayakta"],["timer","Zamanlayıcılar"],
+  ["state","State DB"],["memory","Bellek"],["redmi","Telefon bağlı"],["tailscale","Ağ (Tailscale)"]
+];
+const SKIN=["#f0c8a0","#c68b59","#8d5524","#ffdbac","#e0ac69","#a1665e"];
+const SHIRT=["#4fa4d8","#d84f6f","#5fce7a","#c9a227","#9b6fd8","#d87f4f"];
+const HAIR=["#2b2b2b","#5a3825","#c9a227","#8a8a8a","#7a3030","#4a6741"];
+function hash(s){let h=0;for(let i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))|0}return Math.abs(h)}
+
+let agents=[], nodes={}, pc={}, db={}, frame=0;
+const roomEls=[];
+
+function miniSprite(cv, a){
+  const ctx=cv.getContext("2d"); const W=cv.width=80, H=cv.height=56;
+  ctx.clearRect(0,0,W,H); ctx.imageSmoothingEnabled=false;
+  const S=4; const px=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x*S,y*S,w*S,h*S)};
+  // zemin
+  px(0,10,20,4,"#221b30");
+  const h=hash(a.label), skin=SKIN[h%6], shirt=SHIRT[(h>>3)%6], hair=HAIR[(h>>6)%6];
+  const t=frame>>4, bob=((a.status==="working")&&(t%2))?1:0;
+  const x=6, y=3+bob;
+  // masa
+  px(0,9,20,1,"#6b4a2f"); px(0,10,20,3,"#54381f");
+  px(15,3,5,5,"#191524"); // monitör
+  const scr = a.status==="error" ? ((frame>>3)%3<2?"#7a1f30":"#3c1e28")
+           : a.status==="idle" ? "#141a1e" : ((frame>>3)%2?"#0f5f52":"#0f3c2e");
+  px(15,4,4,3,scr);
+  // karakter
+  px(x+2,y,4,3,hair);
+  px(x+2,y+2,4,3,skin);
+  px(x+3,y+3,1,1,"#111");px(x+5,y+3,1,1,"#111");
+  px(x+1,y+5,6,4,shirt);
+  px(x+2,y+9,1,2,"#2d2d3d");px(x+5,y+9,1,2,"#2d2d3d");
+  if(a.status==="error"){ // kırmızı ünlem
+    const b=(frame>>3)%2; px(x+8,y-2-b,1,2,"#ff5c7a"); px(x+8,y+1-b,1,1,"#ff5c7a");
+  }
+}
+
+function buildRooms(){
+  const wrap=document.getElementById("rooms"); wrap.innerHTML="";
+  agents.forEach(a=>{
+    const d=document.createElement("div"); d.className="room";
+    d.innerHTML=`<div class="rt">${a.label}</div>
+      <div class="body"><canvas></canvas>
+      <div class="info"><div class="st ${a.status==="error"?"err":""}">${statText(a)}</div>
+      <div class="dt">${a.detail}</div></div></div>`;
+    wrap.appendChild(d);
+    roomEls.push({el:d, cvs:d.querySelector("canvas"), st:d.querySelector(".st"), dt:d.querySelector(".dt"), a});
+  });
+}
+function statText(a){ return a.status==="error"?"HATA!" : a.status==="working"?"çalışıyor" : "boşta"; }
+
+function ajanlari(d){
+  nodes=(d.nabiz&&d.nabiz.nodes)||{};
+  return GRUP.map(([ad,ks,act],i)=>{
+    const var0=ks.filter(k=>nodes[k]);
+    const hata=var0.filter(k=>nodes[k].s==="err");
+    const msMax=Math.max(0,...var0.map(k=>nodes[k].ms||0));
+    const ok=var0.length-hata.length;
+    return {id:"g"+i, label:ad,
+      status: hata.length?"error":(var0.length?"working":"idle"), activity:act,
+      detail: hata.length?(hata.join(",")+" HATA"):var0.length?(ok+"/"+ks.length+" · "+msMax+"ms"):"veri yok"};
+  });
+}
+
+function setBar(id,val){ const b=document.getElementById("b-"+id), v=document.getElementById("v-"+id);
+  if(val==null){ b.style.width="0%"; b.style.background="#3a455a"; v.textContent="—"; return; }
+  b.style.width=Math.min(100,val)+"%";
+  b.style.background = val>85?"#e8556e": val>65?"#e9c46a":"#54c66b";
+  v.textContent=Math.round(val)+"%";
+}
+
+let lastErr=false;
+async function poll(){
+  try{
+    const r=await fetch("/api/ekosistem",{cache:"no-store"}); const d=await r.json();
+    nodes=(d.nabiz&&d.nabiz.nodes)||{}; pc=(d.pc||(d.nabiz&&d.nabiz.pc)||{}); db=(d.db||(d.nabiz&&d.nabiz.db)||{});
+    agents=ajanlari(d);
+    if(roomEls.length!==agents.length){ roomEls.length=0; buildRooms(); }
+    else agents.forEach((a,i)=>{ const r=roomEls[i]; r.a=a; r.st.textContent=statText(a); r.st.classList.toggle("err",a.status==="error"); r.dt.textContent=a.detail; });
+    // stats
+    setBar("cpu",pc.cpu); setBar("ram",pc.ram?pc.ram.pct:null); setBar("disk",pc.disk?pc.disk.pct:null);
+    setBar("isi",pc.sicaklik_c!=null?Math.min(100,pc.sicaklik_c*1.6):null);
+    // görev
+    const errN=agents.filter(a=>a.status==="error").length;
+    const q=document.getElementById("quest");
+    q.textContent = errN? (errN+" hata · düzelt") : "1 / 1 ✓";
+    q.style.color = errN? "var(--red)":"var(--green)";
+    // başarımlar
+    const ach=document.getElementById("ach"); ach.innerHTML="";
+    ACH.forEach(([k,ad])=>{
+      const okk = k==="nabiz_self" ? true : (nodes[k]&&nodes[k].s==="ok");
+      const row=document.createElement("div"); row.className="ach";
+      row.innerHTML=`<span>${ad}</span><i class="${okk?"":"no"}">${okk?"✓":"✗"}</i>`;
+      ach.appendChild(row);
+    });
+    // xp = mesaj sayısı tabanlı (mod 5000)
+    const m=db.mesaj||0; const xp=Math.round((m%5000)/50);
+    document.getElementById("xp").style.width=Math.max(4,xp)+"%";
+    document.getElementById("xp-t").textContent=(m?m.toLocaleString("tr"):"—")+" mesaj · "+(db.oturum||0)+" oturum";
+    if(errN&&!lastErr) {/* ses yok, sadece görsel */} lastErr=!!errN;
+  }catch(e){}
+  setTimeout(poll,3000);
+}
+
+function loop(){ frame++; roomEls.forEach(r=>miniSprite(r.cvs,r.a)); requestAnimationFrame(loop); }
+buildRooms(); poll(); loop();
+</script>
+</body>
+</html>
