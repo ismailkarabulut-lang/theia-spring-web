@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theia · Sesli iletişim</title>
+<style>
+  :root{
+    --zemin:#050914; --panel:rgba(12,20,38,.72); --cizgi:rgba(120,170,255,.18);
+    --altin:#f0c761; --mavi:#5aa8ff; --metin:#e8eefc; --soluk:#8ea2c4;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:radial-gradient(1200px 700px at 50% -10%,#0d1b33 0%,var(--zemin) 60%);color:var(--metin);
+    font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+  #sahne{position:relative;height:100%;display:flex;flex-direction:column;align-items:center}
+  header{display:flex;gap:14px;align-items:baseline;padding:18px 26px;width:100%;border-bottom:1px solid var(--cizgi)}
+  header b{letter-spacing:.18em;font-size:13px;color:var(--altin);text-transform:uppercase}
+  header span{font-size:12px;color:var(--soluk)}
+  header .sag{margin-left:auto;display:flex;gap:10px;align-items:center}
+  .rozet{font-size:11px;padding:4px 10px;border:1px solid var(--cizgi);border-radius:999px;color:var(--soluk)}
+  .rozet.acik{color:#0b1220;background:var(--altin);border-color:var(--altin);font-weight:600}
+
+  #orta{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;position:relative;width:100%}
+  canvas{width:min(46vh,420px);height:min(46vh,420px);cursor:pointer;touch-action:manipulation}
+  #ipucu{font-size:12.5px;color:var(--soluk);letter-spacing:.06em;text-align:center;line-height:1.6}
+  #ipucu b{color:var(--altin);font-weight:600}
+  #durum{font-size:12px;color:var(--mavi);letter-spacing:.14em;text-transform:uppercase;height:16px}
+
+  #kayit{position:absolute;left:0;right:0;bottom:0;max-height:44vh;overflow:auto;padding:16px 26px 26px;
+    background:linear-gradient(to top,rgba(5,9,20,.96) 70%,transparent);display:flex;flex-direction:column;gap:10px}
+  .satir{display:flex;gap:10px;font-size:14px;line-height:1.55;animation:gel .18s ease-out}
+  @keyframes gel{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .kim{min-width:54px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding-top:3px;color:var(--soluk)}
+  .satir.sen .kim{color:var(--mavi)}
+  .satir.theia .kim{color:var(--altin)}
+  .satir .ne{flex:1;white-space:pre-wrap;word-break:break-word}
+  .satir.sistem{font-size:12px;color:var(--soluk);font-style:italic}
+  .satir.sistem .kim{min-width:0}
+</style>
+</head>
+<body>
+<div id="sahne">
+  <header>
+    <b>Theia</b><span>sesli iletişim · kokpit</span>
+    <div class="sag">
+      <div class="rozet" id="rozetMik">mikrofon kapalı</div>
+      <div class="rozet" id="rozetOturum">oturum kapalı</div>
+    </div>
+  </header>
+
+  <div id="orta">
+    <div id="durum"></div>
+    <canvas id="orb" width="840" height="840"></canvas>
+    <div id="ipucu">Küreye <b>çift tıkla</b> → dinlemeye başlar · yine çift tıkla → susar<br>
+      Cümle arasında <b>10 sn</b> nefes payı · tek kayıt en çok <b>15 sn</b></div>
+    <div id="kayit"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  /* 13.12 Patron: Spring'deki manuel oturumun kokpit karşılığı.
+     çift tık → mikrofon açılır, oturum başlar; cümleler 10 sn sessizlikle bölünür,
+     tek kayıt 15 sn'de kesilir; cevap seslendirilir; çift tık → her şey susar. */
+  const NEFES_MS = 10_000;      // cümle içi nefes toleransı
+  const EN_COK_MS = 15_000;     // tek kaydın üst sınırı
+  const ESIK = 0.022;           // konuşma eşiği (RMS)
+  const EN_AZ_SES_MS = 450;     // bundan kısa ses gönderilmez
+
+  const orb = document.getElementById('orb');
+  const ctx = orb.getContext('2d');
+  const durumEl = document.getElementById('durum');
+  const kayitEl = document.getElementById('kayit');
+  const rozetMik = document.getElementById('rozetMik');
+  const rozetOturum = document.getElementById('rozetOturum');
+
+  let durum = 'idle';           // idle | listening | thinking | speaking
+  let seviye = 0;               // 0..1 mikrofon seviyesi
+  let oturum = false;
+  let akis = null;              // MediaStream
+  let analiz = null, veri = null, audioCtx = null;
+  let calan = null;             // şu an çalan Audio
+  let durdurucu = null;         // SSE AbortController
+  let nesil = 0;                // iptal sayacı
+
+  const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ayarla = (d) => { durum = d; durumEl.textContent = d === 'idle' ? '' : d; };
+  function yaz(kim, ne, sinif) {
+    const s = document.createElement('div');
+    s.className = 'satir ' + (sinif || kim);
+    s.innerHTML = `<div class="kim">${kim === 'sen' ? 'Sen' : kim === 'theia' ? 'Theia' : ''}</div><div class="ne"></div>`;
+    s.querySelector('.ne').textContent = ne;
+    kayitEl.appendChild(s);
+    kayitEl.scrollTop = kayitEl.scrollHeight;
+    return s.querySelector('.ne');
+  }
+
+  /* ---------- küre ---------- */
+  let t = 0;
+  function ciz() {
+    t += 0.016;
+    const W = orb.width, H = orb.height, R = Math.min(W, H) * 0.30;
+    const buyume = 1 + seviye * 0.22 + (durum === 'speaking' ? Math.sin(t * 9) * 0.02 : 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // dış hale
+    const halo = ctx.createRadialGradient(W / 2, H / 2, R * 0.6, W / 2, H / 2, R * (2.1 + seviye * 0.5));
+    const canli = durum === 'listening' ? 0.34 : durum === 'speaking' ? 0.3 : durum === 'thinking' ? 0.22 : 0.13;
+    halo.addColorStop(0, `rgba(90,168,255,${canli})`);
+    halo.addColorStop(0.55, `rgba(240,199,97,${canli * 0.35})`);
+    halo.addColorStop(1, 'rgba(5,9,20,0)');
+    ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+
+    // gövde
+    const govde = ctx.createRadialGradient(W / 2 - R * 0.35, H / 2 - R * 0.4, R * 0.15, W / 2, H / 2, R * buyume);
+    govde.addColorStop(0, '#dfe9ff');
+    govde.addColorStop(0.32, durum === 'listening' ? '#6fb0ff' : '#4b7fd6');
+    govde.addColorStop(0.72, '#16243f');
+    govde.addColorStop(1, '#070c18');
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, R * buyume, 0, Math.PI * 2); ctx.fillStyle = govde; ctx.fill();
+
+    // düğümler (yörünge)
+    for (let i = 0; i < 9; i++) {
+      const a = t * (durum === 'thinking' ? 0.9 : 0.28) + i * (Math.PI * 2 / 9);
+      const r = R * (1.32 + 0.06 * Math.sin(t * 1.7 + i));
+      const x = W / 2 + Math.cos(a) * r, y = H / 2 + Math.sin(a) * r * 0.42;
+      ctx.beginPath(); ctx.arc(x, y, 5.5 + (i % 3), 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 ? 'rgba(240,199,97,.95)' : 'rgba(140,190,255,.85)'; ctx.fill();
+    }
+
+    // kalkan halkası
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, R * 1.18, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(240,199,97,.22)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // dinleme dalgası
+    if (durum === 'listening') {
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.55 + i / 3) % 1;
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, R * (1 + p * 0.75), 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(90,168,255,${(1 - p) * 0.35})`; ctx.lineWidth = 3; ctx.stroke();
+      }
+    }
+    requestAnimationFrame(ciz);
+  }
+  requestAnimationFrame(ciz);
+
+  /* ---------- mikrofon ---------- */
+  async function mikrofonAc() {
+    if (akis) return true;
+    try {
+      akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (e) {
+      yaz('sistem', 'Mikrofon açılamadı: ' + (e && e.message ? e.message : e), 'sistem');
+      return false;
+    }
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const kaynak = audioCtx.createMediaStreamSource(akis);
+    analiz = audioCtx.createAnalyser();
+    analiz.fftSize = 1024; analiz.smoothingTimeConstant = 0.6;
+    kaynak.connect(analiz);
+    veri = new Float32Array(analiz.fftSize);
+    rozetMik.textContent = 'mikrofon açık'; rozetMik.classList.add('acik');
+    return true;
+  }
+
+  function rms() {
+    if (!analiz) return 0;
+    analiz.getFloatTimeDomainData(veri);
+    let k = 0;
+    for (let i = 0; i < veri.length; i++) k += veri[i] * veri[i];
+    return Math.sqrt(k / veri.length);
+  }
+
+  function mikrofonKapat() {
+    if (akis) { akis.getTracks().forEach((tr) => tr.stop()); akis = null; }
+    if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+    analiz = null; seviye = 0;
+    rozetMik.textContent = 'mikrofon kapalı'; rozetMik.classList.remove('acik');
+  }
+
+  /* ---------- tek tur: dinle → metin ---------- */
+  async function turDinle() {
+    const parcalar = [];
+    let kaydedici;
+    try {
+      kaydedici = new MediaRecorder(akis, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '' });
+    } catch { return null; }
+    kaydedici.ondataavailable = (e) => { if (e.data && e.data.size) parcalar.push(e.data); };
+    const bitti = new Promise((r) => { kaydedici.onstop = r; });
+    kaydedici.start(250);
+
+    const basla = performance.now();
+    let sonSes = basla, sesMs = 0, oncekiRms = 0;
+    ayarla('listening');
+
+    while (oturum) {
+      await bekle(80);
+      const r = rms();
+      seviye = Math.min(1, r * 6);
+      if (r > ESIK) { sonSes = performance.now(); if (oncekiRms <= ESIK) { /* konuşma başladı */ } sesMs += 80; }
+      oncekiRms = r;
+      const simdi = performance.now();
+      if (simdi - basla >= EN_COK_MS) break;                 // 15 sn üst sınır
+      if (sesMs > 0 && simdi - sonSes >= NEFES_MS) break;    // 10 sn nefes
+      if (sesMs === 0 && simdi - basla >= NEFES_MS) break;   // hiç konuşma yok: turu kapat, yeniden dinle
+    }
+
+    kaydedici.stop();
+    await bitti;
+    seviye = 0;
+    if (!sesMs || sesMs < EN_AZ_SES_MS) return null;
+    return new Blob(parcalar, { type: 'audio/webm' });
+  }
+
+  async function yaziyaCevir(blob) {
+    const r = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'audio/webm' }, body: blob });
+    if (!r.ok) throw new Error('STT HTTP ' + r.status);
+    const d = await r.json();
+    if (d.hata) throw new Error(d.hata);
+    return (d.metin || '').trim();
+  }
+
+  /* ---------- cevap: SSE + cümle cümle seslendirme ---------- */
+  function cumlelere(metin) {
+    const c = metin.match(/[^.!?…]+[.!?…]+["')\]]*\s*/g);
+    return c ? c : (metin ? [metin] : []);
+  }
+
+  async function seslendir(metin) {
+    try {
+      const r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: metin }) });
+      if (!r.ok) return;
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      calan = new Audio(url);
+      await new Promise((res) => {
+        calan.onended = res; calan.onerror = res;
+        calan.play().catch(res);
+      });
+      URL.revokeObjectURL(url);
+      calan = null;
+    } catch { calan = null; }
+  }
+
+  async function sor(soru, benimNesil) {
+    ayarla('thinking');
+    durdurucu = new AbortController();
+    const r = await fetch('/api/danisan', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ soru }), signal: durdurucu.signal,
+    });
+    if (!r.ok || !r.body) { yaz('sistem', 'Danışman HTTP ' + r.status, 'sistem'); return; }
+
+    const okuyucu = r.body.getReader();
+    const cozucu = new TextDecoder();
+    let tampon = '', cevap = '', kuyruk = Promise.resolve(), yazilan = null;
+    let cumleBas = 0;
+
+    const konus = (parca) => { kuyruk = kuyruk.then(() => { if (benimNesil !== nesil) return; ayarla('speaking'); return seslendir(parca); }); };
+
+    while (true) {
+      const { value, done } = await okuyucu.read();
+      if (done) break;
+      tampon += cozucu.decode(value, { stream: true });
+      let i;
+      while ((i = tampon.indexOf('\n\n')) >= 0) {
+        const blok = tampon.slice(0, i); tampon = tampon.slice(i + 2);
+        const adSatir = /^event: (.+)$/m.exec(blok);
+        const veSatir = /^data: (.+)$/m.exec(blok);
+        if (!adSatir || !veSatir) continue;
+        let v; try { v = JSON.parse(veSatir[1]); } catch { continue; }
+        if (adSatir[1] === 'cevap' && v.parca) {
+          cevap += v.parca;
+          if (!yazilan) yazilan = yaz('theia', '');
+          yazilan.textContent = cevap;
+          kayitEl.scrollTop = kayitEl.scrollHeight;
+          // tamamlanan cümleleri seslendir (gecikmeyi düşürür)
+          const kalan = cevap.slice(cumleBas);
+          const cs = cumlelere(kalan);
+          if (cs.length) {
+            const hazir = cs.slice(0, -1).join('');
+            if (hazir.length > 12) { konus(hazir); cumleBas += hazir.length; }
+          }
+        } else if (adSatir[1] === 'hata') {
+          yaz('sistem', v.mesaj || 'danışman hatası', 'sistem');
+        }
+      }
+    }
+    if (cevap.length > cumleBas) konus(cevap.slice(cumleBas).trim());
+    await kuyruk;
+    if (benimNesil === nesil) ayarla('listening');
+  }
+
+  /* ---------- oturum ---------- */
+  async function oturumBaslat() {
+    if (oturum) return;
+    if (!(await mikrofonAc())) return;
+    oturum = true; nesil++;
+    rozetOturum.textContent = 'oturum açık'; rozetOturum.classList.add('acik');
+    yaz('sistem', 'Dinliyorum — konuş, bitirince sustuğunda göndereceğim.', 'sistem');
+    const benim = nesil;
+    dongu(benim);
+  }
+
+  async function dongu(benim) {
+    while (oturum && benim === nesil) {
+      let blob = null;
+      try { blob = await turDinle(); } catch (e) { yaz('sistem', 'kayıt hatası: ' + e.message, 'sistem'); break; }
+      if (!oturum || benim !== nesil) break;
+      if (!blob) { continue; }              // sessiz tur: dinlemeye devam
+      ayarla('thinking');
+      let metin = '';
+      try { metin = await yaziyaCevir(blob); } catch (e) { yaz('sistem', 'yazıya çevrilemedi: ' + e.message, 'sistem'); continue; }
+      if (!oturum || benim !== nesil) break;
+      if (!metin) { yaz('sistem', 'Ses algılanamadı.', 'sistem'); ayarla('listening'); continue; }
+      yaz('sen', metin);
+      try { await sor(metin, benim); } catch (e) {
+        if (benim === nesil) yaz('sistem', 'cevap alınamadı: ' + e.message, 'sistem');
+      }
+    }
+  }
+
+  function oturumBitir(sessiz) {
+    oturum = false; nesil++;
+    if (durdurucu) { try { durdurucu.abort(); } catch {} durdurucu = null; }
+    if (calan) { try { calan.pause(); } catch {} calan = null; }
+    mikrofonKapat();
+    rozetOturum.textContent = 'oturum kapalı'; rozetOturum.classList.remove('acik');
+    ayarla('idle');
+    if (!sessiz) yaz('sistem', 'Sustum. Başlamak için küreye çift tıkla.', 'sistem');
+  }
+
+  /* ---------- jestler ---------- */
+  let sonTik = 0;
+  orb.addEventListener('pointerup', () => {
+    const s = performance.now();
+    if (s - sonTik < 380) { sonTik = 0; oturum ? oturumBitir() : oturumBaslat(); }
+    else sonTik = s;
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); oturum ? oturumBitir() : oturumBaslat(); }
+    if (e.code === 'Escape') oturumBitir();
+  });
+  window.addEventListener('beforeunload', () => oturumBitir(true));
+
+  yaz('sistem', 'Küreye çift tıkla; konuş, susunca gönderiyorum. Cevap bittiğinde dinlemeye dönüyorum.', 'sistem');
+
+  /* 13.12: ölçüm kancası — PC'den oturumu komutla açıp durumu okuyabilmek için.
+     Ses hattı yine mikrofondan; bu kanca yalnız başlat/durdur/hal verir. */
+  window.theiaSes = {
+    basla: oturumBaslat,
+    bitir: oturumBitir,
+    hal: () => ({ oturum, durum, seviye, mik: rozetMik.textContent, satir: kayitEl.children.length }),
+  };
+})();
+</script>
+</body>
+</html>

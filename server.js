@@ -801,9 +801,11 @@ app.get('/bag/:kimlik', async (req, res) => {
 
 /* Tek kaynak (08.12): bu iki sayfa public/'ten sunulur. dist/'teki kopyalar bayatlıyordu
    (ekosistem haritası dist'te 07.12, public'te 08.12 durumunu gösteriyordu) → kopya tutulmaz. */
-for (const sayfa of ['theia-ekosistem.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg']) {
+for (const sayfa of ['theia-ekosistem.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html']) {
   app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
 }
+/* 13.12: kısa yol — sesli iletişim ekranı */
+app.get('/ses', (_req, res) => res.sendFile(path.join(KOK, 'public', 'ses.html')));
 
 /* ---- /api/sistem — PC yükü (HUD ekranı). Uydurma sayı yok: kaynak okunamazsa null döner. ---- */
 let _statOnce = null, _agOnce = null, _pahali = { t: 0, d: {} };
