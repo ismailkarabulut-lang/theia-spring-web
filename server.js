@@ -824,7 +824,7 @@ app.get('/api/zihin', async (_req, res) => {
   }
 });
 
-for (const sayfa of ['theia-ekosistem.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html', 'zihin.html', 'zihin-neuron.html']) {
+for (const sayfa of ['theia-ekosistem.html', 'canli-ofis.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html', 'zihin.html', 'zihin-neuron.html']) {
   app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
 }
 /* 13.12: kısa yol — sesli iletişim ekranı */
