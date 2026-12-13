@@ -116,6 +116,30 @@
   #canli.hata i{background:#FF5C7A;box-shadow:0 0 9px #FF5C7A}
   #canli.olu i{background:#5A6579;box-shadow:none;animation:none}
   @keyframes nefes{50%{opacity:.35}}
+  /* ===== 14.12 KRISTAL HUD (A) — zemin, cam düğüm, parlayan şerit, akan hat ===== */
+  :root{ --bg:#05070d; --kutu:#101828; --kutu2:#16233a; --cizgi:#1d2942; }
+  html,body{background:#05070d;}
+  #sahne{background:
+     radial-gradient(1200px 820px at 18% -12%, rgba(43,217,195,.10), transparent 60%),
+     radial-gradient(1050px 720px at 92% 8%, rgba(108,140,255,.10), transparent 60%),
+     radial-gradient(900px 720px at 50% 122%, rgba(180,124,255,.09), transparent 60%),
+     radial-gradient(rgba(150,175,220,.10) 1px, transparent 1.6px),
+     #05070d;
+     background-size:auto,auto,auto,26px 26px,auto;}
+  .dugum .kutu{fill:url(#kristalDolgu); stroke:rgba(120,150,200,.22);
+     filter:drop-shadow(0 8px 18px rgba(0,0,0,.55));}
+  .dugum:hover .kutu{fill:url(#kristalDolgu); stroke:rgba(150,205,255,.55);}
+  .dugum .serit{filter:url(#parla); animation:seritNefes 4.2s ease-in-out infinite;}
+  @keyframes seritNefes{0%,100%{opacity:.95}50%{opacity:.5}}
+  .bag{opacity:.42; filter:url(#parla);}
+  .akis{filter:url(#parlaGuclu);}
+  .grup rect{fill:rgba(18,28,46,.30); stroke-opacity:.5;
+     filter:drop-shadow(0 0 22px rgba(40,90,150,.12));}
+  #ust{backdrop-filter:blur(10px);
+     background:linear-gradient(180deg, rgba(5,7,13,.94), rgba(5,7,13,.35) 78%, transparent);}
+  #lejant,#panel,#canli{backdrop-filter:blur(12px); background:rgba(12,18,28,.72);
+     border-color:rgba(90,130,190,.28);}
+  #baslik{text-shadow:0 0 16px rgba(43,217,195,.45);}
 </style>
 </head>
 <body>
@@ -124,6 +148,19 @@
     <marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#8FA2BC"/>
     </marker>
+    <linearGradient id="kristalDolgu" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2a45"/>
+      <stop offset="0.55" stop-color="#121a2b"/>
+      <stop offset="1" stop-color="#0c1220"/>
+    </linearGradient>
+    <filter id="parla" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="parlaGuclu" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="5.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
   <g id="dunya"></g>
 </svg>
