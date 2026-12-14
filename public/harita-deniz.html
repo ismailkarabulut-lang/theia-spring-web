@@ -94,12 +94,12 @@ const $s=(id)=>document.getElementById(id);
 // ================== 1) ADA YAPILANDIRMASI (burayı düzenle) ==================
 // x,y = ada üst yüzeyi (viewBox koordinatı) · s = ölçek · grup = canlı durum için düğüm grubu
 const ADALAR=[
-  {id:"PATRON",     ad:"PATRON",     alt:"kaptan",        x:700,  y:330, s:1.3, grup:"PATRON",     cinsiyet:"E", sac:"yandan", sacRenk:"#2b1e16", blazer:"#2f4a63", deri:"#e8b48a", tag:"#ffd36b"},
-  {id:"HERMES",     ad:"HERMES",     alt:"çatı · motor",  x:300,  y:600, s:0.92, grup:"HERMES",     cinsiyet:"K", sac:"bob",    sacRenk:"#3a2a1c", blazer:"#6a4fa0", deri:"#f0c39a", tag:"#c9a6ff"},
-  {id:"THEIA",      ad:"THEIA",      alt:"yüzey · ses",   x:1100,  y:600, s:0.95, grup:"THEIA",      cinsiyet:"K", sac:"topuz",  sacRenk:"#5a3a24", blazer:"#2fa8a0", deri:"#e8b48a", tag:"#6be8e0"},
-  {id:"DATACENTER", ad:"DATA CENTER",alt:"veri · bellek", x:330,  y:855, s:0.86, grup:"DATACENTER", cinsiyet:"E", sac:"kisa",   sacRenk:"#1a1410", blazer:"#d88a3f", deri:"#e8b48a", tag:"#ffb86b"},
-  {id:"CONNECTION", ad:"CONNECTION", alt:"kanallar",      x:1070,  y:855, s:0.86, grup:"CONNECTION", cinsiyet:"K", sac:"bob",    sacRenk:"#221712", blazer:"#3f78c8", deri:"#f0c39a", tag:"#8fc8ff"},
-  {id:"ARCHIVE",    ad:"ARCHIVE",    alt:"arşiv · yedek", x:700,  y:900, s:0.8, grup:"ARCHIVE",    cinsiyet:"E", sac:"yandan", sacRenk:"#2a2018", blazer:"#3f9b6a", deri:"#f0c39a", tag:"#7fe0a0"}
+  {id:"PATRON",     ad:"PATRON",     alt:"kaptan",        x:700,  y:300, s:1.3, grup:"PATRON",     cinsiyet:"E", sac:"yandan", sacRenk:"#2b1e16", blazer:"#2f4a63", deri:"#e8b48a", tag:"#ffd36b"},
+  {id:"HERMES",     ad:"HERMES",     alt:"çatı · motor",  x:245,  y:585, s:0.92, grup:"HERMES",     cinsiyet:"K", sac:"bob",    sacRenk:"#3a2a1c", blazer:"#6a4fa0", deri:"#f0c39a", tag:"#c9a6ff"},
+  {id:"THEIA",      ad:"THEIA",      alt:"yüzey · ses",   x:1155,  y:585, s:0.95, grup:"THEIA",      cinsiyet:"K", sac:"topuz",  sacRenk:"#5a3a24", blazer:"#2fa8a0", deri:"#e8b48a", tag:"#6be8e0"},
+  {id:"DATACENTER", ad:"DATA CENTER",alt:"veri · bellek", x:285,  y:865, s:0.86, grup:"DATACENTER", cinsiyet:"E", sac:"kisa",   sacRenk:"#1a1410", blazer:"#d88a3f", deri:"#e8b48a", tag:"#ffb86b"},
+  {id:"CONNECTION", ad:"CONNECTION", alt:"kanallar",      x:1115,  y:865, s:0.86, grup:"CONNECTION", cinsiyet:"K", sac:"bob",    sacRenk:"#221712", blazer:"#3f78c8", deri:"#f0c39a", tag:"#8fc8ff"},
+  {id:"ARCHIVE",    ad:"ARCHIVE",    alt:"arşiv · yedek", x:700,  y:890, s:0.8, grup:"ARCHIVE",    cinsiyet:"E", sac:"yandan", sacRenk:"#2a2018", blazer:"#3f9b6a", deri:"#f0c39a", tag:"#7fe0a0"}
 ];
 const BAGLAR=[["PATRON","HERMES"],["PATRON","THEIA"],["PATRON","ARCHIVE"],["HERMES","THEIA"],["HERMES","DATACENTER"],["HERMES","CONNECTION"],["THEIA","CONNECTION"],["DATACENTER","ARCHIVE"],["CONNECTION","ARCHIVE"]];
 const BOLUM_NODES={
@@ -251,7 +251,7 @@ function konumla(a){ if(!a._g)return;
   if(a._t){a._t.setAttribute("x",a.x); a._t.setAttribute("y",a.y-a.s*112-4);}
   if(a._t2){a._t2.setAttribute("x",a.x); a._t2.setAttribute("y",a.y-a.s*112+12);}
 }
-const LS="theia-ada-konum-v1";
+const LS="theia-ada-konum-v2";
 function kaydet(){const o={};ADALAR.forEach(a=>o[a.id]=[Math.round(a.x),Math.round(a.y)]);try{localStorage.setItem(LS,JSON.stringify(o));}catch(e){}}
 function yukle(){ADALAR.forEach(a=>{a.dx=a.x;a.dy=a.y;});try{const o=JSON.parse(localStorage.getItem(LS)||"{}");ADALAR.forEach(a=>{if(o[a.id]){a.x=o[a.id][0];a.y=o[a.id][1];}});}catch(e){}}
 function surukBasla(a,g,e){ if(e.button!==undefined&&e.button!==0)return;
