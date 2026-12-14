@@ -113,7 +113,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'sahne', 'sistem', 'donanim', 'telemetry', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'sahne', 'sistem', 'donanim', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -398,31 +398,6 @@ export default function App() {
               allow="fullscreen"
               allowFullScreen
               className="w-full h-[calc(100vh-190px)] min-h-[520px] block"
-            />
-          </div>
-        )}
-
-        {activeSector === 'telemetry' && (
-          <div className="space-y-3">
-            <NabizKarti />
-            <SectorOverview
-            nodes={nodes}
-            aggregate={aggregate}
-            chartData={chartData}
-            cpuFreqMhz={cpuFreqMhz}
-            cpuTempC={cpuTempC}
-            cekirdek={cekirdek}
-            mhzDizi={mhzDizi}
-            yuk={yuk}
-            dbOzet={dbOzet}
-            persona={persona}
-            hostCpu={hostCpu}
-            hostRam={hostRam}
-            onExecuteProtocol={handleExecuteProtocol}
-            onSelectNode={(nodeId) => {
-              setSelectedNodeId(nodeId);
-            }}
-            onNavigateToSector={(sec) => setActiveSector(sec)}
             />
           </div>
         )}

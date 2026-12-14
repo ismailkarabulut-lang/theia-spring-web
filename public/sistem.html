@@ -357,6 +357,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+let eko = null;   // /api/ekosistem (telemetry birleşimi: düğüm/db/gecikme)
 
 /* Ağır efekt 09.12'den itibaren VARSAYILAN AÇIK (Patron seçimi).
    Kapatmak için ?efekt=0 ya da E tuşu. */
@@ -608,13 +609,30 @@ function ciz(data) {
   if (dk && dk.yuzde > 90) uyari.push(`DİSK DOLU ${dk.yuzde}%`);
   const kapali = sv.filter(x => !x.acik).map(x => x.ad);
   if (kapali.length) uyari.push('KAPALI SERVİS: ' + kapali.join(' '));
-  const yazi = uyari.length ? '⚠ ' + uyari.join('   ·   ') + '   ·   ' : 'TÜM SİSTEMLER NORMAL   ·   ';
+  /* telemetry birleşimi: düğüm kümesi + DB + gecikme */
+  let ekoTxt = '';
+  if (eko) {
+    const nd = (eko.nabiz && eko.nabiz.nodes) || {};
+    const ks = Object.keys(nd).map(k => nd[k]).filter(Boolean);
+    const ok = ks.filter(x => x.s === 'ok').length;
+    const wn = ks.filter(x => x.s === 'warn').length;
+    const er = ks.filter(x => x.s === 'err').length;
+    const msd = ks.map(x => x.ms || 0).filter(v => v > 0);
+    const ms = msd.length ? Math.round(msd.reduce((a,b)=>a+b,0)/msd.length) : 0;
+    const db = eko.db || (eko.nabiz && eko.nabiz.db) || {};
+    const fmt = v => Number(v || 0).toLocaleString('tr');
+    ekoTxt = ks.length + ' DÜĞÜM · ' + ok + '\u2713' + (wn ? ' / ' + wn + '\u26a0' : '') + (er ? ' / ' + er + '\u2717' : '') +
+             ' · DB ' + fmt(db.mesaj) + ' mesaj' + (db.oturum ? ' / ' + fmt(db.oturum) + ' oturum' : '') +
+             (ms ? ' · ~' + ms + ' ms' : '');
+  }
+  const onek = uyari.length ? '\u26a0 ' + uyari.join('   ·   ') + '   ·   ' : 'TÜM SİSTEMLER NORMAL   ·   ';
+  const yazi = onek + (ekoTxt ? ekoTxt + '   ·   ' : '');
+  const kaydir = uyari.length > 0 || ekoTxt.length > 0;
   const serit = $('seritYazi');
   if (serit.textContent !== yazi) serit.textContent = yazi;
   serit.parentElement.style.color = uyari.length ? '#ffc24e' : 'rgba(67,224,138,.85)';
-  /* uyarı yoksa şerit kaymasın, sabit kalsın */
-  serit.style.animation = uyari.length ? '' : 'none';
-  serit.style.paddingLeft = uyari.length ? '100%' : '0';
+  serit.style.animation = kaydir ? '' : 'none';
+  serit.style.paddingLeft = kaydir ? '100%' : '0';
 
   /* geçmiş grafiği */
   gecmis.push(cpuY);
@@ -693,6 +711,10 @@ async function dongu() {
   try {
     const y = await fetch('/api/hud', { cache: 'no-store' });
     if (y.ok) ciz(await y.json());
+    try {
+      const r = await fetch('/api/ekosistem', { cache: 'no-store' });
+      if (r.ok) eko = await r.json();
+    } catch (_e) {}
   } catch (e) { /* sunucu yoksa sessiz */ }
 }
 dongu();
