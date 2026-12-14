@@ -1370,7 +1370,7 @@ async function ehaCanliOku() {
   return veri;
 }
 
-app.get('/api/ekosistem-harita', async (req, res) => {
+async function ehaApi(req, res) {
   res.set('Cache-Control', 'no-store');
   const s = ehaStatik();
   const canli = await ehaCanliOku();
@@ -1378,7 +1378,9 @@ app.get('/api/ekosistem-harita', async (req, res) => {
     return res.json({ ozet: s.ozet, degismedi: true, canli, hata: s.hata });
   }
   return res.json({ ozet: s.ozet, dugumler: s.dugumler, kenarlar: s.kenarlar, canli, hata: s.hata });
-});
+}
+app.get('/api/ekosistem-harita', ehaApi);
+const ehaSayfa = (req, res) => res.sendFile(path.join(KOK, 'public', 'ekosistem-harita.html'));
 
 /* /api/ekosistem — ekosistem haritası için CANLI veri.
    Kaynak: nabız /pulse (127.0.0.1:8777). Tarayıcı :8777'ye CORS'suz gidemez,
@@ -1418,3 +1420,22 @@ app.use(express.static(path.join(KOK, 'dist')));
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`[theia-web] hazır http://127.0.0.1:${PORT}`);
 });
+
+/* ---- Tailnet dinleyicisi: YALNIZ ekosistem haritası (Patron 15.12.2026) ----
+   Kokpitin geri kalanı PC'ye özel kalır (127.0.0.1). Bu ikinci Express uygulaması
+   tailscale0 adresine bağlanır ve sadece iki yolu açar: sayfa + api. Diğer yol → 404. */
+const TAIL_PORT = Number(process.env.THEIA_HARITA_TAIL_PORT || PORT);
+const tailIp = Object.values(os.networkInterfaces()).flat()
+  .filter(i => i && i.family === 'IPv4' && /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(i.address))
+  .map(i => i.address)[0];
+if (tailIp) {
+  const tail = express();
+  tail.get('/', (req, res) => res.redirect('/ekosistem-harita.html'));
+  tail.get('/ekosistem-harita.html', ehaSayfa);
+  tail.get('/api/ekosistem-harita', ehaApi);
+  tail.listen(TAIL_PORT, tailIp, () => {
+    console.log(`[theia-web] harita tailnet'te: http://${tailIp}:${TAIL_PORT}/ekosistem-harita.html`);
+  }).on('error', (e) => console.error(`[theia-web] tailnet dinleyicisi açılamadı: ${e.message}`));
+} else {
+  console.log('[theia-web] tailnet adresi (100.x) bulunamadı — harita tailnet dinleyicisi açılmadı');
+}
