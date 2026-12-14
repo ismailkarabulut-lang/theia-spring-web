@@ -824,12 +824,13 @@ app.get('/api/zihin', async (_req, res) => {
   }
 });
 
-for (const sayfa of ['theia-ekosistem.html', 'canli-ofis.html', 'ofis.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html', 'zihin.html', 'zihin-neuron.html']) {
+for (const sayfa of ['theia-ekosistem.html', 'canli-ofis.html', 'ofis.html', 'harita3d.html', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html', 'zihin.html', 'zihin-neuron.html', 'bina.html']) {
   app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
 }
 /* 13.12: kısa yol — sesli iletişim ekranı */
 app.get('/ses', (_req, res) => res.sendFile(path.join(KOK, 'public', 'ses.html')));
 app.get('/zihin', (_req, res) => res.sendFile(path.join(KOK, 'public', 'zihin-neuron.html')));
+app.get(['/bina','/ofis3'], (_req, res) => res.sendFile(path.join(KOK, 'public', 'bina.html')));
 
 /* ---- /api/sistem — PC yükü (HUD ekranı). Uydurma sayı yok: kaynak okunamazsa null döner. ---- */
 let _statOnce = null, _agOnce = null, _pahali = { t: 0, d: {} };
