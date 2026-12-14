@@ -1,0 +1,52 @@
+{
+ "ogeler": [
+  {
+   "id": "palm-patron",
+   "dosya": "/palmiye.svg",
+   "x": 525.8,
+   "y": 257.2,
+   "w": 80.6,
+   "h": 120.9
+  },
+  {
+   "id": "palm-hermes",
+   "dosya": "/palmiye.svg",
+   "x": 176.7,
+   "y": 548.5,
+   "w": 57.0,
+   "h": 85.6
+  },
+  {
+   "id": "palm-theia",
+   "dosya": "/palmiye.svg",
+   "x": 972.7,
+   "y": 546.8,
+   "w": 58.9,
+   "h": 88.3
+  },
+  {
+   "id": "palm-datacenter",
+   "dosya": "/palmiye.svg",
+   "x": 214.8,
+   "y": 806.8,
+   "w": 53.3,
+   "h": 80.0
+  },
+  {
+   "id": "palm-connection",
+   "dosya": "/palmiye.svg",
+   "x": 954.8,
+   "y": 806.8,
+   "w": 53.3,
+   "h": 80.0
+  },
+  {
+   "id": "palm-archive",
+   "dosya": "/palmiye.svg",
+   "x": 592.8,
+   "y": 855.2,
+   "w": 49.6,
+   "h": 74.4
+  }
+ ]
+}

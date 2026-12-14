@@ -240,8 +240,7 @@ function adaSanat(a){
     <g transform="translate(0 -6)">${calisan(a)}</g>
     <circle class="alarm" cx="0" cy="-40" r="44"/>
     <circle class="lamp" cx="60" cy="-58" r="5"/>
-    <circle cx="60" cy="-58" r="15" fill="url(#lamp)" opacity=".55"/>
-    <image href="/palmiye.svg" x="-134" y="-56" width="62" height="93" preserveAspectRatio="xMidYMax meet"/>`;
+    <circle cx="60" cy="-58" r="15" fill="url(#lamp)" opacity=".55"/>`;
 }
 // ---- sürükle-bırak + konum saklama ----
 const S=$s("sahne");
@@ -333,8 +332,27 @@ function ipucu(a,e){
 // ================== 6) DÖNGÜ ==================
 function dongu(t){ kusCiz(t||0); requestAnimationFrame(dongu); }
 
+
+// ---- süs katmanı: süs modundan kaydedilen görseller (ayrı dosya: harita-sus.html) ----
+function susYukle(){
+  if(new URLSearchParams(location.search).get('sus')==='0') return;
+  fetch('/api/harita/sus').then(r=>r.ok?r.json():null).then(v=>{
+    const liste=v&&Array.isArray(v.ogeler)?v.ogeler:[];
+    let g=document.getElementById('susKatmani');
+    if(!g){g=document.createElementNS(SVGNS,'g');g.setAttribute('id','susKatmani');S.appendChild(g);}
+    g.innerHTML='';
+    for(const o of liste){
+      const im=document.createElementNS(SVGNS,'image');
+      im.setAttribute('href',o.dosya);im.setAttribute('x',o.x);im.setAttribute('y',o.y);
+      im.setAttribute('width',o.w);im.setAttribute('height',o.h);im.setAttribute('preserveAspectRatio','none');
+      g.appendChild(im);
+    }
+  }).catch(()=>{});
+}
+
 // ================== BAŞLAT ==================
 yukle();
+susYukle();
 adaYerlestir();
 kusKur();
 canli(); setInterval(canli,4000);

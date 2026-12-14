@@ -130,7 +130,7 @@ async function servisDurumlari() {
 }
 
 const app = express();
-app.use(express.json({ limit: '256kb' }));
+app.use(express.json({ limit: '20mb' }));
 
 /* ---- ERİŞİM SAYACI (09.12, kırpma ölçümü — 14 gün) -------------------------
    Yalnız YOL + SAYI tutulur: IP, gövde, kimlik, saat yazılmaz.
@@ -601,10 +601,64 @@ app.post('/api/harita/konumlar/sifirla', (_req, res) => {
   try {
     if (fs.existsSync(KONUM_DOSYA)) fs.unlinkSync(KONUM_DOSYA);
     res.json({ tamam: true, adet: 0 });
+
   } catch (e) {
     res.status(500).json({ hata: e.message });
   }
 });
+
+/* ---- harita süsleri (14.12): süs modu editörü buraya yazar; harita yalnız okur ---- */
+const SUS_DOSYA = path.join(VERI_DIR, 'harita-sus.json');
+const SUS_KLASOR = path.join(KOK, 'public', 'sus');
+
+function susOku() {
+  try {
+    const v = JSON.parse(fs.readFileSync(SUS_DOSYA, 'utf8'));
+    return Array.isArray(v.ogeler) ? v.ogeler : [];
+  } catch { return []; }
+}
+
+app.get('/api/harita/sus', (_req, res) => {
+  const ogeler = susOku();
+  res.json({ ogeler, adet: ogeler.length });
+});
+
+app.post('/api/harita/sus', (req, res) => {
+  const gelen = req.body && req.body.ogeler;
+  if (!Array.isArray(gelen)) return res.status(400).json({ hata: 'ogeler dizisi gerekli' });
+  const temiz = gelen.slice(0, 200).map((o) => ({
+    id: String((o && o.id) || '').slice(0, 40) || ('s' + Math.random().toString(36).slice(2, 8)),
+    dosya: String((o && o.dosya) || '').slice(0, 200),
+    x: Number(o && o.x) || 0,
+    y: Number(o && o.y) || 0,
+    w: Math.max(4, Math.min(4000, Number(o && o.w) || 40)),
+    h: Math.max(4, Math.min(4000, Number(o && o.h) || 40)),
+  })).filter((o) => o.dosya.startsWith('/') && !o.dosya.includes('..'));
+  try {
+    fs.mkdirSync(path.dirname(SUS_DOSYA), { recursive: true });
+    fs.writeFileSync(SUS_DOSYA, JSON.stringify({ ogeler: temiz }, null, 1));
+  } catch (e) { return res.status(500).json({ hata: e.message }); }
+  res.json({ tamam: true, adet: temiz.length });
+});
+
+app.post('/api/harita/sus/gorsel', (req, res) => {
+  const ad = String((req.body && req.body.ad) || 'gorsel');
+  const veri = String((req.body && req.body.veri) || '');
+  const m = veri.match(/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,([\s\S]+)$/);
+  if (!m) return res.status(400).json({ hata: 'veri data:image/...;base64 olmali' });
+  const uzanti = m[1] === 'svg+xml' ? 'svg' : (m[1] === 'jpeg' ? 'jpg' : m[1]);
+  const govde = Buffer.from(m[2], 'base64');
+  if (govde.length > 12 * 1024 * 1024) return res.status(413).json({ hata: 'gorsel 12 MB ustu' });
+  const taban = (ad.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').slice(0, 30) || 'gorsel');
+  const dosyaAdi = taban + '-' + Date.now().toString(36) + '.' + uzanti;
+  try {
+    fs.mkdirSync(SUS_KLASOR, { recursive: true });
+    fs.writeFileSync(path.join(SUS_KLASOR, dosyaAdi), govde);
+  } catch (e) { return res.status(500).json({ hata: e.message }); }
+  res.json({ tamam: true, dosya: '/sus/' + dosyaAdi, bayt: govde.length });
+});
+
+app.use('/sus', express.static(SUS_KLASOR));
 
 app.get('/api/olaylar', async (_req, res) => {
   const basla = Date.now();
@@ -824,7 +878,7 @@ app.get('/api/zihin', async (_req, res) => {
   }
 });
 
-for (const sayfa of ['ofis.html', 'harita3d.html', 'harita-deniz.html', 'palmiye.svg', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html', 'zihin-neuron.html', 'bina.html']) {
+for (const sayfa of ['ofis.html', 'harita3d.html', 'harita-deniz.html', 'harita-sus.html', 'palmiye.svg', 'sistem.html', 'donanim.html', 'donanim.svg', 'ses.html', 'zihin-neuron.html', 'bina.html']) {
   app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
 }
 /* 13.12: kısa yol — sesli iletişim ekranı */

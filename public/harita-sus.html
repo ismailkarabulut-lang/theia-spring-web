@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Theia · Süs Modu</title>
+<style>
+  html,body{margin:0;height:100%;background:#06121c;overflow:hidden;font-family:system-ui,sans-serif}
+  #zemin{position:fixed;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+  #katman{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+  #ustbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:10;display:flex;gap:8px;align-items:center;
+    background:rgba(6,18,28,.88);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;
+    backdrop-filter:blur(6px);color:#dfe9f5;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);white-space:nowrap}
+  #ustbar b{font:800 11px/1 ui-monospace,monospace;letter-spacing:2px;color:#7fd7ff;margin-right:4px}
+  #ustbar button{font:600 12px system-ui;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.06);color:#eaf2fb;cursor:pointer}
+  #ustbar button:hover{background:rgba(127,215,255,.16);border-color:rgba(127,215,255,.5)}
+  #durum{font:600 10.5px ui-monospace,monospace;color:#8fb6d0;min-width:96px;text-align:right}
+  #ipucu{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:10;background:rgba(6,18,28,.8);
+    border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:6px 14px;color:#9db6ca;font-size:11.5px;white-space:nowrap}
+  .secim{fill:none;stroke:#7fd7ff;stroke-width:1.6;stroke-dasharray:6 4;pointer-events:none;vector-effect:non-scaling-stroke}
+  .tut{fill:#0b2434;stroke:#7fd7ff;stroke-width:1.3;cursor:nwse-resize;vector-effect:non-scaling-stroke}
+  .silBtn{cursor:pointer}
+  .silYazi{fill:#fff;font:700 11px system-ui;pointer-events:none;text-anchor:middle;dominant-baseline:central}
+</style>
+</head>
+<body>
+<iframe id="zemin" src="/harita-deniz.html?sus=0" title="Harita zemin"></iframe>
+<svg id="katman" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1400 1000"></svg>
+
+<div id="ustbar">
+  <b>SÜS MODU</b>
+  <button id="ekleBtn" type="button">＋ Görsel Ekle</button>
+  <button id="yenileBtn" type="button">↻ Yenile</button>
+  <span id="durum">hazır</span>
+  <input id="dosya" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden/>
+</div>
+<div id="ipucu">Sürükle = taşı · köşedeki kareyi çek = boyutlandır · × = sil · Delete = seçileni sil</div>
+
+<script>
+(function(){
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const zemin = document.getElementById("zemin");
+  const katman = document.getElementById("katman");
+  const durum = document.getElementById("durum");
+
+  let ogeler = [];
+  let secili = null;
+  let suruk = null;
+  let zamanYok = null;
+
+  function svgKok(){ try { return zemin.contentDocument && zemin.contentDocument.querySelector("svg"); } catch(e){ return null; } }
+  function vbSenkron(){
+    const s = svgKok(); if (!s) return;
+    const vb = s.getAttribute("viewBox");
+    if (vb && katman.getAttribute("viewBox") !== vb) katman.setAttribute("viewBox", vb);
+  }
+  function vb(){
+    const p = (katman.getAttribute("viewBox") || "0 0 1400 1000").split(/[\s,]+/).map(Number);
+    return { x: p[0], y: p[1], w: p[2], h: p[3] };
+  }
+  function K(){ return vb().h * 0.024; }   // ekran ölçeğinden bağımsız tutamak boyu (kullanıcı birimi)
+  function nokta(e){
+    const p = katman.createSVGPoint();
+    p.x = e.clientX; p.y = e.clientY;
+    return p.matrixTransform(katman.getScreenCTM().inverse());
+  }
+
+  function ciz(){
+    katman.innerHTML = "";
+    const k = K();
+    ogeler.forEach(function(o){
+      const g = document.createElementNS(SVGNS, "g");
+      g.setAttribute("transform", "translate(" + o.x + " " + o.y + ")");
+      g.setAttribute("data-id", o.id);
+      g.style.cursor = "move";
+
+      const im = document.createElementNS(SVGNS, "image");
+      im.setAttribute("href", o.dosya);
+      im.setAttribute("width", o.w); im.setAttribute("height", o.h);
+      im.setAttribute("preserveAspectRatio", "none");
+      im.setAttribute("pointer-events", "none");
+      g.appendChild(im);
+
+      const hedef = document.createElementNS(SVGNS, "rect");
+      hedef.setAttribute("x", 0); hedef.setAttribute("y", 0);
+      hedef.setAttribute("width", o.w); hedef.setAttribute("height", o.h);
+      hedef.setAttribute("fill", "transparent");
+      g.appendChild(hedef);
+
+      if (secili === o.id){
+        const c = document.createElementNS(SVGNS, "rect");
+        c.setAttribute("class", "secim");
+        c.setAttribute("x", 0); c.setAttribute("y", 0);
+        c.setAttribute("width", o.w); c.setAttribute("height", o.h);
+        g.appendChild(c);
+
+        const t = document.createElementNS(SVGNS, "rect");
+        t.setAttribute("class", "tut");
+        t.setAttribute("data-tut", "1");
+        t.setAttribute("x", o.w - k); t.setAttribute("y", o.h - k);
+        t.setAttribute("width", k); t.setAttribute("height", k);
+        t.setAttribute("rx", k * 0.2);
+        g.appendChild(t);
+
+        const sg = document.createElementNS(SVGNS, "g");
+        sg.setAttribute("data-sil", "1");
+        sg.setAttribute("class", "silBtn");
+        const cc = document.createElementNS(SVGNS, "circle");
+        cc.setAttribute("cx", o.w); cc.setAttribute("cy", 0);
+        cc.setAttribute("r", k * 0.8);
+        cc.setAttribute("fill", "#c0392b"); cc.setAttribute("stroke", "#fff"); cc.setAttribute("stroke-width", "1.2");
+        cc.setAttribute("vector-effect", "non-scaling-stroke");
+        sg.appendChild(cc);
+        const xy = document.createElementNS(SVGNS, "text");
+        xy.setAttribute("class", "silYazi");
+        xy.setAttribute("x", o.w); xy.setAttribute("y", 0);
+        xy.setAttribute("font-size", k * 1.25);
+        xy.textContent = "×";
+        sg.appendChild(xy);
+        g.appendChild(sg);
+      }
+      katman.appendChild(g);
+    });
+  }
+
+  function kirliYap(){
+    durum.textContent = "kaydediliyor…";
+    clearTimeout(zamanYok);
+    zamanYok = setTimeout(kaydet, 500);
+  }
+  function kaydet(){
+    fetch("/api/harita/sus", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ogeler: ogeler })
+    }).then(function(r){ return r.json(); }).then(function(v){
+      durum.textContent = v.tamam ? ("kaydedildi ✓ " + new Date().toTimeString().slice(0,5)) : ("hata: " + (v.hata || "?"));
+    }).catch(function(){ durum.textContent = "kaydedilemedi"; });
+  }
+  function yukle(){
+    fetch("/api/harita/sus").then(function(r){ return r.json(); }).then(function(v){
+      ogeler = Array.isArray(v.ogeler) ? v.ogeler.map(function(o){ return Object.assign({}, o); }) : [];
+      ciz();
+      durum.textContent = "hazır · " + ogeler.length + " süs";
+    }).catch(function(){ durum.textContent = "liste okunamadı"; });
+  }
+
+  function silEyle(id){
+    ogeler = ogeler.filter(function(o){ return o.id !== id; });
+    if (secili === id) secili = null;
+    ciz(); kirliYap();
+  }
+
+  // --- fare/dokunma ---
+  katman.addEventListener("pointerdown", function(e){
+    const g = e.target.closest ? e.target.closest("g[data-id]") : null;
+    const sil = e.target.closest ? e.target.closest("[data-sil]") : null;
+    const tut = e.target.closest ? e.target.closest("[data-tut]") : null;
+    if (sil && g){ silEyle(g.getAttribute("data-id")); return; }
+    if (!g){ secili = null; ciz(); return; }
+    const o = ogeler.find(function(x){ return x.id === g.getAttribute("data-id"); });
+    if (!o) return;
+    if (secili !== o.id){ secili = o.id; ciz(); }
+    const p = nokta(e);
+    if (tut){
+      suruk = { tip: "boyut", o: o, p0: p, w0: o.w, oran: o.w / o.h };
+    } else {
+      suruk = { tip: "tasi", o: o, p0: p, x0: o.x, y0: o.y };
+    }
+    try { katman.setPointerCapture(e.pointerId); } catch(err){}
+    e.preventDefault();
+  });
+
+  katman.addEventListener("pointermove", function(e){
+    if (!suruk) return;
+    const p = nokta(e), o = suruk.o;
+    if (suruk.tip === "tasi"){
+      o.x = Math.round((suruk.x0 + (p.x - suruk.p0.x)) * 10) / 10;
+      o.y = Math.round((suruk.y0 + (p.y - suruk.p0.y)) * 10) / 10;
+    } else {
+      const dx = p.x - suruk.p0.x;
+      const yeniW = Math.max(8, suruk.w0 + dx);
+      o.w = Math.round(yeniW * 10) / 10;
+      o.h = Math.round((yeniW / suruk.oran) * 10) / 10;
+    }
+    ciz();
+  });
+
+  function birak(){ if (suruk){ suruk = null; kirliYap(); } }
+  katman.addEventListener("pointerup", birak);
+  katman.addEventListener("pointercancel", birak);
+
+  document.addEventListener("keydown", function(e){
+    if ((e.key === "Delete" || e.key === "Backspace") && secili){
+      e.preventDefault(); silEyle(secili);
+    }
+    if (e.key === "Escape"){ secili = null; ciz(); }
+  });
+
+  // --- görsel ekle ---
+  const dosyaGirdi = document.getElementById("dosya");
+  document.getElementById("ekleBtn").addEventListener("click", function(){ dosyaGirdi.click(); });
+  document.getElementById("yenileBtn").addEventListener("click", function(){ location.reload(); });
+
+  dosyaGirdi.addEventListener("change", function(e){
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const okuyucu = new FileReader();
+    okuyucu.onload = function(){
+      durum.textContent = "yükleniyor…";
+      fetch("/api/harita/sus/gorsel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ad: f.name, veri: okuyucu.result })
+      }).then(function(r){ return r.json(); }).then(function(v){
+        if (!v.tamam) throw new Error(v.hata || "yükleme hatası");
+        const im = new Image();
+        im.onload = function(){
+          const b = vb();
+          const w0 = Math.min(120, Math.max(30, b.w * 0.07));
+          const nh = im.naturalHeight || 1, nw = im.naturalWidth || 1;
+          const h0 = w0 * nh / nw;
+          const o = {
+            id: "s" + Math.random().toString(36).slice(2, 8),
+            dosya: v.dosya,
+            x: Math.round((b.x + b.w / 2 - w0 / 2) * 10) / 10,
+            y: Math.round((b.y + b.h / 2 - h0 / 2) * 10) / 10,
+            w: Math.round(w0 * 10) / 10,
+            h: Math.round(h0 * 10) / 10
+          };
+          ogeler.push(o); secili = o.id; ciz(); kirliYap();
+        };
+        im.onerror = function(){ durum.textContent = "görsel açılamadı"; };
+        im.src = v.dosya;
+        dosyaGirdi.value = "";
+      }).catch(function(err){ durum.textContent = "hata: " + err.message; });
+    };
+    okuyucu.readAsDataURL(f);
+  });
+
+  // --- açılış ---
+  zemin.addEventListener("load", function(){ setTimeout(function(){ vbSenkron(); }, 150); });
+  window.addEventListener("resize", function(){ setTimeout(vbSenkron, 60); setTimeout(vbSenkron, 400); });
+  setInterval(vbSenkron, 800);
+
+  vbSenkron();
+  yukle();
+})();
+</script>
+</body>
+</html>
