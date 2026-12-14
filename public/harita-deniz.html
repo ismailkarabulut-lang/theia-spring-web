@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Theia · Ekosistem Haritası</title>
+<style>
+:root{--ok:#5dffb0;--warn:#ffc24e;--err:#ff5a4e;--bg:#073846}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:system-ui,-apple-system,sans-serif}
+#sahne{width:100vw;height:100vh;display:block}
+/* ada yuvası: tasarımı <g class="ada" id="ada-ID"> içine koyacaksın */
+.ada .lamp{fill:#5dffb0;transition:fill .3s}
+.ada[data-status="ok"]   .lamp{fill:var(--ok)}
+.ada[data-status="warn"] .lamp{fill:var(--warn)}
+.ada[data-status="err"]  .lamp{fill:var(--err)}
+.ada[data-status="yok"]  .lamp{fill:#7d8798}
+.ada[data-status="err"]  .alarm{opacity:1}
+.alarm{fill:none;stroke:var(--err);opacity:0;stroke-width:2;animation:alarm 1.6s ease-out infinite}
+@keyframes alarm{from{transform:scale(.6);opacity:.7}to{transform:scale(1.5);opacity:0}}
+.etiket{font:600 15px system-ui,sans-serif;fill:#ffe9b0;text-anchor:middle;paint-order:stroke;stroke:#0a1220;stroke-width:4;stroke-linejoin:round;pointer-events:none}
+.alt{font:500 10px system-ui,sans-serif;fill:#9bb6d8;text-anchor:middle;paint-order:stroke;stroke:#0a1220;stroke-width:3}
+#tip{position:fixed;pointer-events:none;background:rgba(10,18,32,.96);border:1px solid #f0c96b;border-radius:9px;padding:7px 10px;color:#ffe9b0;font:12px system-ui;white-space:pre;display:none;z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.led{animation:led 1.4s steps(2,end) infinite}@keyframes led{50%{opacity:.25}}
+.sh{animation:sh 2.4s ease-in-out infinite alternate}@keyframes sh{from{opacity:.25}to{opacity:1}}
+.tara{animation:tara 3s linear infinite}@keyframes tara{from{transform:translateY(-4px)}to{transform:translateY(24px)}}
+.buhar{animation:buhar 3s ease-out infinite}@keyframes buhar{from{opacity:.7;transform:translateY(2px)}to{opacity:0;transform:translateY(-6px)}}
+.fo{animation:fo 6s linear infinite}@keyframes fo{to{stroke-dashoffset:-40}}
+@media(prefers-reduced-motion:reduce){.alarm,.led,.sh,.tara,.buhar,.fo{animation:none}}
+#sahne{touch-action:none;cursor:default}
+.ada{cursor:grab}
+.ada.suruk{cursor:grabbing}
+</style>
+</head>
+<body>
+<svg id="sahne" viewBox="0 0 1400 1000" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- ===== ORTAK KİT: palet + filtre ===== -->
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc3d4"/><stop offset=".6" stop-color="#ffd9a0"/><stop offset="1" stop-color="#ffc57a"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2aa4a6"/><stop offset=".45" stop-color="#0d7f8c"/><stop offset="1" stop-color="#06465a"/></linearGradient>
+<radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6cf"/><stop offset=".25" stop-color="#ffe08a" stop-opacity=".8"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+<linearGradient id="refl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36b" stop-opacity=".75"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></linearGradient>
+<linearGradient id="grass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fbf4a"/><stop offset=".6" stop-color="#5f9a3a"/><stop offset="1" stop-color="#3f7a35"/></linearGradient>
+<linearGradient id="rock" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a6a52"/><stop offset=".5" stop-color="#b08968"/><stop offset="1" stop-color="#5b4538"/></linearGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8763a"/><stop offset="1" stop-color="#7d4a24"/></linearGradient>
+<linearGradient id="bronze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a2b"/><stop offset="1" stop-color="#4a3018"/></linearGradient>
+<linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e8943a"/></linearGradient>
+<radialGradient id="leaf" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#b9d96a"/><stop offset=".55" stop-color="#6fa83c"/><stop offset="1" stop-color="#34703a"/></radialGradient>
+<radialGradient id="lamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff0b0"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+<radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#021c26" stop-opacity=".45"/></radialGradient>
+<filter id="blur"><feGaussianBlur stdDeviation="10"/></filter>
+<filter id="soft"><feGaussianBlur stdDeviation="2"/></filter>
+
+<!-- ===== ORTAK KİT: yeniden kullanılan parçalar ===== -->
+<g id="tree"><ellipse cx="6" cy="2" rx="38" ry="9" fill="#1d4a2a" opacity=".35"/><path d="M-5 0 L-3 -50 L5 -50 L7 0Z" fill="#6b4328"/><circle cx="-24" cy="-62" r="27" fill="url(#leaf)"/><circle cx="25" cy="-64" r="27" fill="url(#leaf)"/><circle cx="0" cy="-86" r="33" fill="url(#leaf)"/><circle cx="-6" cy="-60" r="26" fill="url(#leaf)"/></g>
+<g id="palm"><ellipse cx="0" cy="2" rx="26" ry="6" fill="#1d4a2a" opacity=".35"/><path d="M0 0 Q9 -42 -4 -90" stroke="#8a5a2b" stroke-width="8" fill="none" stroke-linecap="round"/><g fill="#3f8a3c"><ellipse cx="-34" cy="-86" rx="32" ry="7" transform="rotate(-20 -4 -90)"/><ellipse cx="30" cy="-88" rx="32" ry="7" transform="rotate(20 -4 -90)"/><ellipse cx="-30" cy="-104" rx="30" ry="7" transform="rotate(-50 -4 -90)"/><ellipse cx="26" cy="-104" rx="30" ry="7" transform="rotate(50 -4 -90)"/><ellipse cx="-4" cy="-112" rx="7" ry="26"/></g></g>
+<g id="bush"><ellipse cx="0" cy="2" rx="18" ry="5" fill="#1d4a2a" opacity=".3"/><circle cx="-9" cy="-7" r="10" fill="url(#leaf)"/><circle cx="9" cy="-7" r="10" fill="url(#leaf)"/><circle cx="0" cy="-13" r="11" fill="url(#leaf)"/></g>
+<g id="flw"><circle cx="0" cy="0" r="2.6" fill="#f06aa0"/><circle cx="7" cy="-3" r="2.4" fill="#ffd45a"/><circle cx="-6" cy="-2" r="2.4" fill="#ff8a5a"/></g>
+<g id="p"><ellipse cx="0" cy="1" rx="9" ry="2.5" fill="#000" opacity=".2"/><rect x="-6" y="-24" width="12" height="24" rx="5" fill="currentColor"/><circle cx="0" cy="-31" r="6.5" fill="#f0c39a"/><path d="M-7 -32 Q-6 -40 1 -38 Q8 -38 7 -31 Q4 -35 -1 -34 Q-5 -34 -7 -32Z" fill="#3a2a22"/></g>
+<g id="rk"><ellipse cx="0" cy="0" rx="22" ry="16" fill="#cdbba4"/><path d="M-20 -4 Q-6 -20 12 -12 Q4 -10 -4 -2Z" fill="#efe3cf"/></g>
+<!-- ada tabanı (yer tutucu) -->
+<g id="mi"><ellipse cx="0" cy="72" rx="122" ry="13" fill="#032e3c" opacity=".45" filter="url(#blur)"/><path d="M-112 0 C-112 34 -58 54 0 54 C58 54 112 34 112 0 L106 20 C88 44 50 60 0 60 C-50 60 -88 44 -106 20Z" fill="url(#rock)"/><ellipse cx="0" cy="0" rx="112" ry="36" fill="url(#grass)"/><path d="M-112 0 C-112 34 -58 54 0 54 C58 54 112 34 112 0 L110 8 C104 36 56 58 0 58 C-56 58 -104 36 -110 8Z" fill="#7a5638"/></g>
+</defs>
+
+<!-- ===== ARKAPLAN (kit ile) ===== -->
+<rect x="0" y="0" width="1400" height="340" fill="url(#sky)"/>
+<circle cx="1080" cy="150" r="220" fill="url(#sun)"/><circle cx="1080" cy="150" r="30" fill="#fff6d2"/>
+<g fill="#fff" opacity=".5"><ellipse cx="260" cy="90" rx="80" ry="15"/><ellipse cx="320" cy="78" rx="46" ry="13"/><ellipse cx="760" cy="70" rx="90" ry="14"/></g>
+<rect x="0" y="330" width="1400" height="700" fill="url(#sea)"/>
+<rect x="0" y="330" width="1400" height="24" fill="#ffd9a0" opacity=".3"/>
+<path d="M1040 340 L1130 340 L1290 1000 L900 1000Z" fill="url(#refl)" opacity=".6"/>
+
+<!-- ===== İÇERİK KATMANLARI (JS doldurur) ===== -->
+<g id="kuslar"></g>
+<g id="adalar"></g>
+<g id="etiketler"></g>
+<rect x="0" y="0" width="1400" height="1000" fill="url(#vig)" pointer-events="none"/>
+</svg>
+<div id="tip"></div>
+
+<script>
+"use strict";
+const SVGNS="http://www.w3.org/2000/svg";
+const $s=(id)=>document.getElementById(id);
+
+// ================== 1) ADA YAPILANDIRMASI (burayı düzenle) ==================
+// x,y = ada üst yüzeyi (viewBox koordinatı) · s = ölçek · grup = canlı durum için düğüm grubu
+const ADALAR=[
+  {id:"PATRON",     ad:"PATRON",     alt:"kaptan",        x:700,  y:314, s:1.15, grup:"PATRON",     cinsiyet:"E", sac:"yandan", sacRenk:"#2b1e16", blazer:"#2f4a63", deri:"#e8b48a", tag:"#ffd36b"},
+  {id:"HERMES",     ad:"HERMES",     alt:"çatı · motor",  x:300,  y:545, s:0.84, grup:"HERMES",     cinsiyet:"K", sac:"bob",    sacRenk:"#3a2a1c", blazer:"#6a4fa0", deri:"#f0c39a", tag:"#c9a6ff"},
+  {id:"THEIA",      ad:"THEIA",      alt:"yüzey · ses",   x:1100,  y:545, s:0.88, grup:"THEIA",      cinsiyet:"K", sac:"topuz",  sacRenk:"#5a3a24", blazer:"#2fa8a0", deri:"#e8b48a", tag:"#6be8e0"},
+  {id:"DATACENTER", ad:"DATA CENTER",alt:"veri · bellek", x:330,  y:738, s:0.74, grup:"DATACENTER", cinsiyet:"E", sac:"kisa",   sacRenk:"#1a1410", blazer:"#d88a3f", deri:"#e8b48a", tag:"#ffb86b"},
+  {id:"CONNECTION", ad:"CONNECTION", alt:"kanallar",      x:1070,  y:738, s:0.74, grup:"CONNECTION", cinsiyet:"K", sac:"bob",    sacRenk:"#221712", blazer:"#3f78c8", deri:"#f0c39a", tag:"#8fc8ff"},
+  {id:"ARCHIVE",    ad:"ARCHIVE",    alt:"arşiv · yedek", x:700,  y:742, s:0.72, grup:"ARCHIVE",    cinsiyet:"E", sac:"yandan", sacRenk:"#2a2018", blazer:"#3f9b6a", deri:"#f0c39a", tag:"#7fe0a0"}
+];
+const BAGLAR=[["PATRON","HERMES"],["PATRON","THEIA"],["PATRON","ARCHIVE"],["HERMES","THEIA"],["HERMES","DATACENTER"],["HERMES","CONNECTION"],["THEIA","CONNECTION"],["DATACENTER","ARCHIVE"],["CONNECTION","ARCHIVE"]];
+const BOLUM_NODES={
+  PATRON:["kaptan","soul","persona","room","laptop"],
+  HERMES:["hermes","deepseek","timer","stream"],
+  THEIA:["hud","screens","apk","map","tasarim","mainact","tts","vs","spring"],
+  DATACENTER:["vm","state","db","memory"],
+  CONNECTION:["tg","mail","bt","tailscale","komut","erisim","redmi"],
+  ARCHIVE:[]
+};
+const API="/api/ekosistem";
+
+// ================== 2) DURUM ==================
+let NODES={}, LIVE=false;
+function statOf(grup){
+  const list=BOLUM_NODES[grup]||[]; let s="ok", n=0;
+  for(const id of list){const v=NODES[id]; if(!v)continue; n++; if(v.s==="err")s="err"; else if(v.s==="warn"&&s!=="err")s="warn";}
+  return n?s:"yok";
+}
+async function canli(){
+  try{const r=await fetch(API,{cache:"no-store"});const d=await r.json();NODES=(d.nabiz&&d.nabiz.nodes)||{};LIVE=true;}
+  catch(e){LIVE=false;}
+  ADALAR.forEach(a=>{const g=$s("ada-"+a.id); if(g) g.dataset.status=statOf(a.grup);});
+}
+
+// ================== 3) YERLEŞTİRME (yuvalar) ==================
+//  >>> TASARIM BURAYA: her adanın sanatını <g id="ada-ID"> içine koy.
+//  >>> Şimdilik yer tutucu #mi + durum lambası basılıyor.
+function sacCiz(stil,renk){
+  const g=`fill="${renk}"`;
+  if(stil==="bob") return `<path d="M-16 -80 Q-17 -99 0 -99 Q17 -99 16 -80 Q16 -66 13 -61 Q10 -66 11 -78 Q0 -87 -11 -78 Q-10 -66 -13 -61 Q-16 -66 -16 -80Z" ${g}/>`;
+  if(stil==="kisa") return `<path d="M-15 -84 Q-15 -100 0 -100 Q15 -100 15 -84 Q15 -80 13 -78 Q12 -88 0 -89 Q-12 -88 -13 -78 Q-15 -80 -15 -84Z" ${g}/>`;
+  if(stil==="topuz") return `<path d="M-15 -84 Q-15 -98 0 -98 Q15 -98 15 -84 Q10 -90 0 -90 Q-10 -90 -15 -84Z" ${g}/><circle cx="0" cy="-103" r="7" ${g}/>`;
+  return `<path d="M-15 -84 Q-16 -100 0 -100 Q16 -100 15 -84 Q15 -79 12 -77 Q10 -90 -2 -90 Q-12 -90 -13 -78 Q-15 -79 -15 -84Z" ${g}/><path d="M-1 -97 Q7 -98 12 -92" stroke="rgba(255,255,255,.3)" stroke-width="1.6" fill="none"/>`;
+}
+// ---- gerçekçi karakter + masa (v2) ----
+function calisan(a){
+  const K=a.cinsiyet==="K", d=a.deri, b=a.blazer, h=a.sacRenk, t=a.tag, id=a.id;
+  const arka=a.sac==="bob"?`<path d="M-17 -84 Q-19 -62 -12 -60 L12 -60 Q19 -62 17 -84Z" fill="${h}"/>`:"";
+  const kirpik=K?`<path d="M-8.2 -82.6 Q-5.2 -85 -2.4 -82.8 M2.4 -82.8 Q5.2 -85 8.2 -82.6" stroke="#2a1a12" stroke-width="1.1" fill="none"/>`:"";
+  const yanak=K?`<circle cx="-9" cy="-74" r="2.6" fill="#f0a0a0" opacity=".4"/><circle cx="9" cy="-74" r="2.6" fill="#f0a0a0" opacity=".4"/>`:"";
+  const boyun=K?`<path d="M-5 -64 Q0 -52 5 -64" stroke="${t}" stroke-width="1.4" fill="none"/><circle cx="0" cy="-53" r="2" fill="${t}"/>`:`<path d="M-2.4 -63 L2.4 -63 L3.4 -46 L0 -38 L-3.4 -46Z" fill="${t}"/>`;
+  return `
+  <ellipse cx="0" cy="26" rx="68" ry="14" fill="#1d4a2a" opacity=".25"/>
+  <path d="M-36 -60 Q-42 -30 -32 -8 L32 -8 Q42 -30 36 -60Z" fill="#2b2f36"/>
+  <path d="M34 -58 Q40 -30 32 -8" stroke="#ffd98a" stroke-width="1.5" fill="none" opacity=".5"/>
+  ${arka}
+  <rect x="-5" y="-72" width="10" height="11" fill="${d}"/><rect x="-5" y="-72" width="10" height="5" fill="rgba(90,40,10,.25)"/>
+  <path d="M-28 -58 Q-30 -34 -25 -12 L25 -12 Q30 -34 28 -58 Q14 -67 0 -67 Q-14 -67 -28 -58Z" fill="${b}"/>
+  <path d="M-28 -58 Q-30 -34 -25 -12 L-2 -12 L-2 -66 Q-14 -66 -28 -58Z" fill="rgba(0,0,0,.16)"/>
+  <path d="M28 -58 Q30 -34 25 -12" stroke="#ffd98a" stroke-width="2" fill="none" opacity=".55"/>
+  <path d="M-9 -65 L0 -36 L9 -65 Q0 -68 -9 -65Z" fill="#f2efe6"/>
+  ${boyun}
+  <path d="M-10 -66 L-2 -48 L-8 -36 L-20 -57Z" fill="rgba(0,0,0,.22)"/><path d="M10 -66 L2 -48 L8 -36 L20 -57Z" fill="rgba(255,255,255,.1)"/>
+  <path d="M-9 -65 L-4 -60 L0 -65Z M9 -65 L4 -60 L0 -65Z" fill="#fff" stroke="#d8d2c4" stroke-width=".6"/>
+  <rect x="-22" y="-42" width="10" height="4" rx="1" fill="${t}"/><circle cx="0" cy="-26" r="1.2" fill="rgba(0,0,0,.4)"/><circle cx="0" cy="-18" r="1.2" fill="rgba(0,0,0,.4)"/>
+  <path d="M-26 -52 Q-36 -30 -18 -14" stroke="rgba(0,0,0,.22)" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M-26 -52 Q-36 -30 -18 -14" stroke="${b}" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <path d="M26 -52 Q36 -30 18 -14" stroke="${b}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M33 -48 Q37 -34 25 -20" stroke="#ffd98a" stroke-width="1.5" fill="none" opacity=".5"/>
+  <rect x="-54" y="-12" width="108" height="9" rx="3" fill="#c58a4e"/><rect x="-54" y="-4" width="108" height="22" rx="3" fill="url(#wood)"/><rect x="-54" y="-4" width="108" height="3" fill="#a86a32"/>
+  <rect x="-16" y="3" width="32" height="12" rx="2" fill="none" stroke="#7d4a24" stroke-width="1.5"/><circle cx="0" cy="9" r="1.6" fill="#ffd37a"/>
+  <ellipse cx="-44" cy="-6" rx="18" ry="3" fill="${t}" opacity=".25"/>
+  <rect x="-50" y="-14" width="8" height="3" fill="#2b3038"/>
+  <polygon points="-62,-46 -34,-40 -34,-13 -62,-17" fill="#3b4048"/><polygon points="-60,-43.6 -36,-38.5 -36,-15.4 -60,-19.2" fill="#0f151d"/>
+  <clipPath id="cl-${id}"><rect width="24" height="24.5"/></clipPath>
+  <g transform="matrix(1 .208 0 1 -60 -43.6)" clip-path="url(#cl-${id})"><rect width="24" height="25" fill="#10202a"/><rect width="24" height="4" fill="${t}"/><rect x="2" y="7" width="14" height="1.5" fill="${t}" opacity=".85"/><rect x="2" y="10" width="18" height="1.5" fill="#fff" opacity=".5"/><rect x="2" y="13" width="10" height="1.5" fill="#ffc760" opacity=".8"/><path d="M2 23 L7 18 L11 20 L16 14 L22 16" stroke="${t}" stroke-width="1" fill="none"/><rect class="tara" width="24" height="3" fill="#fff" opacity=".1"/></g>
+  <rect x="-22" y="-14" width="44" height="4" rx="1.5" fill="#2b3038"/><path d="M-20 -11.5 H20" stroke="#6a7482" stroke-width="1" stroke-dasharray="2 1.6"/>
+  <ellipse cx="-12" cy="-12" rx="5.5" ry="3.2" fill="${d}"/><ellipse cx="12" cy="-12" rx="5.5" ry="3.2" fill="${d}"/>
+  <path d="M-16 -11.5 l1 2 M-13 -10.5 l1 2 M-10 -10.5 l1 2 M8 -10.5 l1 2 M11 -10.5 l1 2 M14 -11.5 l1 2" stroke="rgba(90,40,10,.4)" stroke-width=".8"/>
+  <rect x="-20" y="-17" width="7" height="4" rx="1.5" fill="#f2efe6"/><rect x="13" y="-17" width="7" height="4" rx="1.5" fill="#f2efe6"/><rect x="14" y="-16" width="5" height="2.4" rx=".8" fill="#c0a060"/>
+  <path d="M16 -12 L34 -12 L32 -8.5 L14 -8.5Z" fill="#efe3cf"/><path d="M18 -10.5 h12" stroke="#9aa" stroke-width=".7"/><rect x="26" y="-12.6" width="9" height="1.2" fill="#3b82a0"/>
+  <rect x="38" y="-21" width="9" height="9" rx="2" fill="#f2efe6"/><path d="M47 -19 q5 1 0 6" stroke="#f2efe6" stroke-width="1.6" fill="none"/><ellipse cx="42.5" cy="-21" rx="4.5" ry="1.4" fill="#6b3a1c"/><path class="buhar" d="M41 -24 q2 -3 0 -6 M45 -24 q2 -3 0 -6" stroke="#fff" fill="none" opacity=".6"/>
+  <path d="M54 -12 L52 -30 L44 -38" stroke="#4a3018" stroke-width="2" fill="none"/><path d="M36 -38 L48 -44 L50 -36Z" fill="#f2b23e"/><ellipse cx="42" cy="-30" rx="13" ry="9" fill="url(#lamp)" opacity=".55"/>
+  <ellipse cx="0" cy="-80" rx="14" ry="15.5" fill="${d}"/><ellipse cx="-14.3" cy="-79" rx="2.6" ry="3.6" fill="${d}"/><ellipse cx="14.3" cy="-79" rx="2.6" ry="3.6" fill="${d}"/>
+  <path d="M-1 -95 Q-14 -92 -14 -79 Q-13 -66 -1 -65Z" fill="rgba(90,40,10,.16)"/><path d="M13.5 -86 Q15.5 -78 11 -69" stroke="#ffd98a" stroke-width="1.6" fill="none" opacity=".7"/>
+  ${sacCiz(a.sac,h)}
+  <path d="M-8 -96 Q0 -99 8 -95" stroke="rgba(255,235,200,.4)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M-9 -87 Q-6 -89 -2.5 -87.5 M2.5 -87.5 Q6 -89 9 -87" stroke="${h}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="-5.2" cy="-81.5" rx="2.7" ry="1.9" fill="#fff"/><ellipse cx="5.2" cy="-81.5" rx="2.7" ry="1.9" fill="#fff"/>
+  <circle cx="-5.9" cy="-81.4" r="1.5" fill="#3a2a22"/><circle cx="4.5" cy="-81.4" r="1.5" fill="#3a2a22"/><circle cx="-6.3" cy="-81.9" r=".5" fill="#fff"/><circle cx="4.1" cy="-81.9" r=".5" fill="#fff"/>
+  ${kirpik}${yanak}
+  <path d="M.4 -80 q2.4 4.6 -.8 5.8" stroke="rgba(120,60,30,.4)" stroke-width="1" fill="none"/>
+  <path d="M-4 -71.5 Q0 -68.5 4 -71.5" stroke="${K?'#b8453f':'#a8573a'}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
+}
+// ---- ada zemini: kaya, çalı, çiçek, ağaç, taş yol ----
+function zemin(i){const s=i%2?1:-1;return `
+  <g transform="translate(-100 8) scale(.6)"><use href="#rk"/></g><g transform="translate(98 12) scale(.5)"><use href="#rk"/></g>
+  <g transform="translate(${s*100} -2) scale(.5)"><use href="#${i%3?'palm':'tree'}"/></g>
+  <use href="#bush" x="${-84*s}" y="18"/><use href="#bush" x="${70*s}" y="22"/>
+  <use href="#flw" x="-60" y="24"/><use href="#flw" x="64" y="20"/><use href="#flw" x="${-92*s}" y="22"/>
+  <ellipse cx="-6" cy="32" rx="9" ry="2.5" fill="#eadcb8"/><ellipse cx="8" cy="38" rx="8" ry="2.3" fill="#eadcb8"/>`;}
+// ---- ada temaları (alt başlığa göre) ----
+const TEMA={
+PATRON:a=>`<rect x="-86" y="-84" width="172" height="6" rx="2" fill="url(#bronze)"/><rect x="-82" y="-78" width="164" height="60" fill="#4a3018"/><rect x="-78" y="-74" width="156" height="52" fill="url(#room)"/><path d="M-78 -74 h38 l-24 52 h-14Z" fill="#fff" opacity=".13"/><path d="M-26 -74 V-22 M26 -74 V-22" stroke="#4a3018" stroke-width="3"/><rect x="-74" y="-70" width="18" height="46" fill="#6b4328"/><path d="M-72 -58 h14 M-72 -44 h14 M-72 -30 h14" stroke="#3b2a1a" stroke-width="2"/><path d="M-70 -61 v-7 M-66 -61 v-6 M-62 -61 v-8 M-70 -47 v-7 M-65 -47 v-6" stroke="#3b82a0" stroke-width="3"/><rect x="40" y="-68" width="32" height="22" rx="2" fill="#16262e"/><path d="M43 -52 L51 -60 L58 -55 L69 -64" stroke="${a.tag}" stroke-width="1.8" fill="none"/><circle cx="-20" cy="-70" r="9" fill="url(#lamp)"/><circle cx="24" cy="-70" r="9" fill="url(#lamp)"/><g transform="translate(96 16) scale(1.25)"><use href="#p" style="color:#c8553d"/></g>`,
+ARAYUZLER:a=>`<g transform="translate(-84 12)"><path d="M-8 0 L0 -44 L8 0M0 -44 V-4" stroke="#6b4328" stroke-width="3" fill="none"/><rect x="-19" y="-78" width="38" height="30" rx="3" fill="#2b3038"/><rect x="-16" y="-75" width="32" height="24" fill="#10202a"/><rect x="-14" y="-73" width="12" height="8" fill="${a.tag}"/><rect x="0" y="-73" width="14" height="4" fill="#ffc760"/><rect x="0" y="-67" width="14" height="4" fill="#6fd6c8"/><rect x="-14" y="-62" width="28" height="3" fill="#fff" opacity=".4"/><rect x="-14" y="-57" width="18" height="3" fill="#fff" opacity=".3"/></g><g transform="translate(88 10)"><ellipse rx="16" ry="8" fill="#a86a32"/><circle cx="-7" cy="-2" r="3" fill="#c8553d"/><circle cx="0" cy="-4" r="3" fill="#ffc760"/><circle cx="7" cy="-2" r="3" fill="#3b82a0"/><circle cx="4" cy="3" r="3" fill="${a.tag}"/><path d="M12 -2 L40 -52" stroke="#6b4328" stroke-width="2.5"/><path d="M38 -54 l7 -4 l3 7z" fill="#c58a4e"/></g>`,
+ZAMANLI:a=>`<g transform="translate(90 14)"><rect x="-11" y="-76" width="22" height="76" fill="#f2e6cc"/><rect x="-11" y="-30" width="22" height="3" fill="#c9b78f"/><path d="M-15 -76 L0 -96 L15 -76Z" fill="url(#bronze)"/><circle cx="0" cy="-56" r="11" fill="#fff8e6" stroke="#4a3018" stroke-width="2.5"/><g transform="translate(0 -56)"><line y2="-8" stroke="#2b2018" stroke-width="1.8" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="12s" repeatCount="indefinite"/></line><line y2="-5" stroke="#2b2018" stroke-width="2.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="90" to="450" dur="144s" repeatCount="indefinite"/></line><circle r="1.3" fill="${a.tag}"/></g></g><g transform="translate(-86 12)"><path d="M-9 -32 H9 L2 -16 L9 0 H-9 L-2 -16Z" fill="#ffe9b0" fill-opacity=".45" stroke="#4a3018" stroke-width="2"/><path d="M-6 -2 H6 L2 -8 H-2Z" fill="#f2b23e"/><rect x="-11" y="-35" width="22" height="3" rx="1" fill="#6b4328"/><rect x="-11" y="-1" width="22" height="3" rx="1" fill="#6b4328"/></g>`,
+KOPRU:a=>`<g transform="translate(-84 14)"><path d="M-30 4 Q0 -34 30 4 L30 -2 Q0 -42 -30 -2Z" fill="url(#wood)"/><path d="M-26 -8 Q0 -42 26 -8" stroke="#4a3018" stroke-width="2" fill="none"/><path d="M-18 -18 v-8 M0 -26 v-8 M18 -18 v-8" stroke="#4a3018" stroke-width="2"/></g><g transform="translate(88 14)"><rect x="-2" y="-30" width="4" height="30" fill="#6b4328"/><rect x="-13" y="-48" width="26" height="18" rx="9" fill="${a.tag}"/><rect x="-6" y="-37" width="12" height="2" fill="#10202a" opacity=".6"/><rect x="12" y="-58" width="2" height="14" fill="#4a3018"/><path d="M14 -58 h9 v6 h-9z" fill="#c8553d"/></g><g class="sh" transform="rotate(-12 67 -65)"><rect x="60" y="-70" width="14" height="10" fill="#f2efe6"/><path d="M60 -70 l7 5 l7 -5" stroke="#c9b78f" fill="none"/></g>`,
+TELEFON:a=>`<g transform="translate(90 14)"><rect x="-17" y="-88" width="34" height="68" rx="7" fill="#1d2128"/><rect x="-14" y="-85" width="28" height="62" rx="5" fill="#ffe3ee"/><rect x="-5" y="-85" width="10" height="3" rx="1.5" fill="#1d2128"/><rect x="-11" y="-78" width="16" height="8" rx="3" fill="${a.tag}"/><rect x="-5" y="-66" width="16" height="8" rx="3" fill="#fff"/><rect x="-11" y="-54" width="14" height="8" rx="3" fill="${a.tag}"/></g><g transform="translate(-88 14)"><path d="M-9 0 L0 -62 L9 0M-5 -22 H5 M-3 -42 H3" stroke="#6b4328" stroke-width="2.5" fill="none"/><circle cx="0" cy="-64" r="3" fill="${a.tag}"/><path class="sh" d="M-9 -72 Q0 -80 9 -72 M-15 -78 Q0 -92 15 -78" stroke="${a.tag}" stroke-width="2" fill="none" stroke-linecap="round"/></g>`,
+CEKIRDEK:a=>`<g transform="translate(88 14)">${[0,1,2].map(k=>`<rect x="-16" y="${-24*(k+1)}" width="32" height="21" rx="2" fill="#2b3038" stroke="#4a5360"/><circle class="led" cx="-9" cy="${-24*(k+1)+10}" r="1.8" fill="${k===1?'#ffc24e':'#5dffb0'}" style="animation-delay:${k*.4}s"/><rect x="-2" y="${-24*(k+1)+8}" width="14" height="3" fill="#5a6270"/>`).join("")}</g><g transform="translate(-86 14)"><ellipse cx="0" cy="-4" rx="16" ry="6" fill="#4a5360"/><rect x="-16" y="-30" width="32" height="26" fill="#6a7482"/><ellipse cx="0" cy="-30" rx="16" ry="6" fill="#8d97a6"/><path d="M-16 -18 Q0 -12 16 -18 M-16 -10 Q0 -4 16 -10" stroke="#3b4048" stroke-width="2" fill="none"/><circle cx="12" cy="-22" r="2" fill="${a.tag}"/></g>`,
+SES:a=>`<g transform="translate(90 14)"><rect x="-17" y="-56" width="34" height="56" rx="4" fill="#2b2018"/><circle cx="0" cy="-20" r="11" fill="#14100c" stroke="#6b4328" stroke-width="2"/><circle cx="0" cy="-20" r="4" fill="#3b2a1a"/><circle cx="0" cy="-43" r="6" fill="#14100c" stroke="#6b4328" stroke-width="2"/><circle cx="0" cy="-43" r="2" fill="${a.tag}"/><path class="sh" d="M22 -34 Q30 -28 22 -22 M27 -40 Q40 -28 27 -16" stroke="${a.tag}" stroke-width="2" fill="none" stroke-linecap="round"/></g><g transform="translate(-86 14)"><ellipse rx="10" ry="3" fill="#2b2018"/><path d="M0 0 V-44" stroke="#3b4048" stroke-width="2.5"/><rect x="-5" y="-62" width="10" height="18" rx="5" fill="#4a5360"/><path d="M-5 -56 h10 M-5 -52 h10" stroke="#8d97a6" stroke-width="1"/></g>`
+};
+function kumsal(mir){
+  const outer="M-134 6 C-128 36 -118 60 -101 70 C-84 80 -66 58 -50 62 C-30 68 -16 54 0 62 C16 72 30 56 46 60 C64 66 78 50 92 52 C110 56 126 34 134 6";
+  const beach=outer+" C 106 50 -106 50 -134 6 Z";
+  return `<g transform="scale(${mir?-1:1} 1)">
+  <path d="${beach}" fill="#8fd0c8" opacity=".20" filter="url(#soft)" transform="translate(0 9)"/>
+  <path d="${beach}" fill="#e6c47e"/>
+  <path d="${beach}" fill="#f1d99e" opacity=".4" transform="translate(0 -5) scale(.9)"/>
+  <path d="${outer}" fill="none" stroke="#d3ab64" stroke-width="4" opacity=".55"/>
+  <path d="M-104 22 C-92 38 -78 42 -64 38 M-28 46 C-12 54 6 52 22 44 M46 46 C62 52 78 46 92 32" stroke="#fff6e0" stroke-width="2" fill="none" opacity=".55" stroke-linecap="round"/>
+  <ellipse cx="52" cy="80" rx="15" ry="5" fill="#e9cf98" opacity=".6"/><ellipse cx="-72" cy="84" rx="18" ry="6" fill="#e9cf98" opacity=".55"/>
+  <g transform="translate(-98 38) scale(.5)"><use href="#rk"/></g>
+  <g transform="translate(96 38) scale(.42)"><use href="#rk"/></g>
+  <g transform="translate(-8 50) scale(.3)"><use href="#rk"/></g>
+  <ellipse cx="-64" cy="34" rx="2.4" ry="1.4" fill="#fff6e0" opacity=".8"/><ellipse cx="60" cy="38" rx="2" ry="1.2" fill="#fff6e0" opacity=".8"/>
+  </g>`;
+}
+function adaSanat(a){
+  const i=ADALAR.indexOf(a);
+  return `<g transform="scale(1.12 1)"><use href="#mi"/></g>
+    ${kumsal(i%2)}
+    ${zemin(i)}${TEMA[a.id]?TEMA[a.id](a):""}
+    <g transform="translate(0 -6)">${calisan(a)}</g>
+    <circle class="alarm" cx="0" cy="-40" r="44"/>
+    <circle class="lamp" cx="60" cy="-58" r="5"/>
+    <circle cx="60" cy="-58" r="15" fill="url(#lamp)" opacity=".55"/>`;
+}
+// ---- sürükle-bırak + konum saklama ----
+const S=$s("sahne");
+function vbNokta(e){const p=S.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(S.getScreenCTM().inverse());}
+let suruk=null;
+function konumla(a){ if(!a._g)return;
+  a._g.setAttribute("transform",`translate(${a.x} ${a.y}) scale(${a.s})`);
+  if(a._t){a._t.setAttribute("x",a.x); a._t.setAttribute("y",a.y-a.s*112-4);}
+  if(a._t2){a._t2.setAttribute("x",a.x); a._t2.setAttribute("y",a.y-a.s*112+12);}
+}
+const LS="theia-ada-konum-v1";
+function kaydet(){const o={};ADALAR.forEach(a=>o[a.id]=[Math.round(a.x),Math.round(a.y)]);try{localStorage.setItem(LS,JSON.stringify(o));}catch(e){}}
+function yukle(){ADALAR.forEach(a=>{a.dx=a.x;a.dy=a.y;});try{const o=JSON.parse(localStorage.getItem(LS)||"{}");ADALAR.forEach(a=>{if(o[a.id]){a.x=o[a.id][0];a.y=o[a.id][1];}});}catch(e){}}
+function surukBasla(a,g,e){ if(e.button!==undefined&&e.button!==0)return;
+  e.preventDefault(); const p=vbNokta(e);
+  suruk={a,g,ox:p.x-a.x,oy:p.y-a.y};
+  try{g.setPointerCapture(e.pointerId);}catch(_){}
+  g.classList.add("suruk"); $s("tip").style.display="none";
+}
+function surukGit(e){ if(!suruk)return; const a=suruk.a,p=vbNokta(e);
+  a.x=Math.round(p.x-suruk.ox); a.y=Math.round(p.y-suruk.oy); konumla(a);
+}
+function surukBit(e){ if(!suruk)return; suruk.g.classList.remove("suruk"); suruk=null; kaydet(); }
+
+function adaYerlestir(){
+  const kat=$s("adalar"), etk=$s("etiketler");
+  ADALAR.forEach(a=>{
+    let g=$s("ada-"+a.id);
+    if(!g){                                   // yuva yoksa YER TUTUCU üret
+      g=document.createElementNS(SVGNS,"g"); g.id="ada-"+a.id;
+      g.setAttribute("transform",`translate(${a.x} ${a.y}) scale(${a.s})`);
+      g.innerHTML=adaSanat(a);
+      kat.appendChild(g);
+    } else if(!g.getAttribute("transform")){  // HAZIR SANAT: konum yoksa ver (üzerine yazma)
+      g.setAttribute("transform",`translate(${a.x} ${a.y}) scale(${a.s})`);
+    }
+    g.classList.add("ada"); g.dataset.status="ok"; a._g=g;
+    // etiket (ölçekten bağımsız, okunur)
+    const t=document.createElementNS(SVGNS,"text");
+    t.setAttribute("class","etiket"); t.setAttribute("x",a.x); t.setAttribute("y",a.y-a.s*112-4); t.textContent=a.ad;
+    etk.appendChild(t); a._t=t;
+    const t2=document.createElementNS(SVGNS,"text");
+    t2.setAttribute("class","alt"); t2.setAttribute("x",a.x); t2.setAttribute("y",a.y-a.s*112+12); t2.textContent=a.alt;
+    etk.appendChild(t2); a._t2=t2;
+    // hover + sürükle
+    g.addEventListener("pointerenter",(e)=>{ if(!suruk) ipucu(a,e); });
+    g.addEventListener("pointermove",(e)=>{ if(suruk&&suruk.g===g) surukGit(e); else if(!suruk) ipucu(a,e); });
+    g.addEventListener("pointerleave",()=>{ $s("tip").style.display="none"; });
+    g.addEventListener("pointerdown",(e)=>surukBasla(a,g,e));
+    g.addEventListener("pointerup",(e)=>surukBit(e));
+    g.addEventListener("pointercancel",(e)=>surukBit(e));
+    g.addEventListener("dblclick",()=>{ a.x=a.dx; a.y=a.dy; konumla(a); kaydet(); });
+  });
+}
+
+// ================== 4) KUŞ / BAĞ ANİMASYONU ==================
+const kuslar=[];
+function kusKur(){
+  const kat=$s("kuslar");
+  BAGLAR.forEach(([ai,bi],k)=>{
+    const A=ADALAR.find(a=>a.id===ai), B=ADALAR.find(a=>a.id===bi);
+    const g=document.createElementNS(SVGNS,"g");
+    g.innerHTML=`<path d="M-4 -1 L0 1 L4 -1" stroke="#f8fbff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    kat.appendChild(g);
+    kuslar.push({g, A, B, ph:k*1.7+1, hz:1+(k%3)*0.4, trail:[]});
+  });
+}
+function kusCiz(t){
+  kuslar.forEach(o=>{
+    const ax=o.A.x, ay=o.A.y-o.A.s*112, bx=o.B.x, by=o.B.y-o.B.s*112;
+    const mx=(ax+bx)/2, my=(ay+by)/2, dx=bx-ax, dy=by-ay, len=Math.hypot(dx,dy)||1;
+    const kx=mx-dy/len*len*0.14, ky=my+dx/len*len*0.14-len*0.06;
+    const p=(Math.sin(t*0.0005*o.hz+o.ph)+1)/2, it=1-p;
+    const x=it*it*ax+2*it*p*kx+p*p*bx, y=it*it*ay+2*it*p*ky+p*p*by;
+    const flap=Math.sin(t*0.02+o.ph*5)>0?1:-1;
+    o.g.setAttribute("transform",`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${flap===1?1:-1} 1)`);
+  });
+}
+
+// ================== 5) TOOLTIP ==================
+function ipucu(a,e){
+  const tip=$s("tip");
+  const list=BOLUM_NODES[a.grup]||[];
+  const c={ok:"●",warn:"▲",err:"✕"};
+  let s=`${a.ad}\n`;
+  list.forEach(id=>{const v=NODES[id]; s+=` ${v?c[v.s]||"•":"•"} ${id}${v&&v.ms?" "+v.ms+"ms":""}\n`;});
+  tip.textContent=s.trim();
+  tip.style.display="block";
+  tip.style.left=(e.clientX+14)+"px"; tip.style.top=(e.clientY+14)+"px";
+}
+
+// ================== 6) DÖNGÜ ==================
+function dongu(t){ kusCiz(t||0); requestAnimationFrame(dongu); }
+
+// ================== BAŞLAT ==================
+yukle();
+adaYerlestir();
+kusKur();
+canli(); setInterval(canli,4000);
+requestAnimationFrame(dongu);
+</script>
+</body>
+</html>

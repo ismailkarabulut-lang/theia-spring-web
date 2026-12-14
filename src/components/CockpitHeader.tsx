@@ -72,7 +72,7 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
   const sectors: { id: SectorTab; label: string; sectorCode: string; icon: React.ReactNode }[] = [
     {
       id: 'harita',
-      label: 'HARİTA 3D',
+      label: 'HARİTA',
       sectorCode: 'SEKTÖR 01',
       icon: <Globe className="w-3.5 h-3.5" />,
     },

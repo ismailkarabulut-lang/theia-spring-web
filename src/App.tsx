@@ -353,15 +353,15 @@ export default function App() {
       />
 
       {/* Main Mission Viewport */}
-      <main className="grow max-w-[1440px] w-full mx-auto px-3 sm:px-4 py-4 sm:py-6">
+      <main className={activeSector === 'harita' ? 'w-full' : 'grow max-w-[1440px] w-full mx-auto px-3 sm:px-4 py-4 sm:py-6'}>
         {activeSector === 'harita' && (
-          <div className="w-full rounded-xl overflow-hidden border border-white/10 bg-black/60">
+          <div className="w-full bg-black">
             <iframe
-              src="/harita3d.html"
-              title="Theia 3D Sistem Şeması"
+              src="/harita-deniz.html"
+              title="Theia Ekosistem Haritası"
               allow="fullscreen"
               allowFullScreen
-              className="w-full h-[calc(100vh-190px)] min-h-[520px] block"
+              className="w-full h-[calc(100vh-150px)] min-h-[560px] block"
             />
           </div>
         )}
