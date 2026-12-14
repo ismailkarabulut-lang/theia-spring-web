@@ -200,6 +200,22 @@ TELEFON:a=>`<g transform="translate(90 14)"><rect x="-17" y="-88" width="34" hei
 CEKIRDEK:a=>`<g transform="translate(88 14)">${[0,1,2].map(k=>`<rect x="-16" y="${-24*(k+1)}" width="32" height="21" rx="2" fill="#2b3038" stroke="#4a5360"/><circle class="led" cx="-9" cy="${-24*(k+1)+10}" r="1.8" fill="${k===1?'#ffc24e':'#5dffb0'}" style="animation-delay:${k*.4}s"/><rect x="-2" y="${-24*(k+1)+8}" width="14" height="3" fill="#5a6270"/>`).join("")}</g><g transform="translate(-86 14)"><ellipse cx="0" cy="-4" rx="16" ry="6" fill="#4a5360"/><rect x="-16" y="-30" width="32" height="26" fill="#6a7482"/><ellipse cx="0" cy="-30" rx="16" ry="6" fill="#8d97a6"/><path d="M-16 -18 Q0 -12 16 -18 M-16 -10 Q0 -4 16 -10" stroke="#3b4048" stroke-width="2" fill="none"/><circle cx="12" cy="-22" r="2" fill="${a.tag}"/></g>`,
 SES:a=>`<g transform="translate(90 14)"><rect x="-17" y="-56" width="34" height="56" rx="4" fill="#2b2018"/><circle cx="0" cy="-20" r="11" fill="#14100c" stroke="#6b4328" stroke-width="2"/><circle cx="0" cy="-20" r="4" fill="#3b2a1a"/><circle cx="0" cy="-43" r="6" fill="#14100c" stroke="#6b4328" stroke-width="2"/><circle cx="0" cy="-43" r="2" fill="${a.tag}"/><path class="sh" d="M22 -34 Q30 -28 22 -22 M27 -40 Q40 -28 27 -16" stroke="${a.tag}" stroke-width="2" fill="none" stroke-linecap="round"/></g><g transform="translate(-86 14)"><ellipse rx="10" ry="3" fill="#2b2018"/><path d="M0 0 V-44" stroke="#3b4048" stroke-width="2.5"/><rect x="-5" y="-62" width="10" height="18" rx="5" fill="#4a5360"/><path d="M-5 -56 h10 M-5 -52 h10" stroke="#8d97a6" stroke-width="1"/></g>`
 };
+
+// ---- yeni ada adlarına tema eşlemesi ----
+TEMA.HERMES = TEMA.ZAMANLI;
+TEMA.DATACENTER = TEMA.CEKIRDEK;
+TEMA.THEIA = (a)=>TEMA.ARAYUZLER(a)+TEMA.SES(a);
+TEMA.CONNECTION = (a)=>TEMA.KOPRU(a)+TEMA.TELEFON(a);
+TEMA.ARCHIVE = ()=>`<g transform="translate(88 14)">
+<rect x="-30" y="-34" width="60" height="34" rx="3" fill="#a67c52" stroke="#4a3018" stroke-width="2"/>
+<rect x="-30" y="-66" width="60" height="30" rx="3" fill="#c09a6a" stroke="#4a3018" stroke-width="2"/>
+<rect x="-30" y="-96" width="60" height="28" rx="3" fill="#b08a5a" stroke="#4a3018" stroke-width="2"/>
+<rect x="-16" y="-84" width="32" height="7" fill="#f0e0b8"/>
+<rect x="-16" y="-54" width="32" height="7" fill="#f0e0b8"/>
+<rect x="-16" y="-22" width="32" height="7" fill="#f0e0b8"/>
+<path d="M-20 -96 v-10 h14 v10" fill="none" stroke="#4a3018" stroke-width="2"/>
+</g>`;
+
 function kumsal(mir){
   const outer="M-134 6 C-128 36 -118 60 -101 70 C-84 80 -66 58 -50 62 C-30 68 -16 54 0 62 C16 72 30 56 46 60 C64 66 78 50 92 52 C110 56 126 34 134 6";
   const beach=outer+" C 106 50 -106 50 -134 6 Z";
@@ -266,9 +282,6 @@ function adaYerlestir(){
     const t=document.createElementNS(SVGNS,"text");
     t.setAttribute("class","etiket"); t.setAttribute("x",a.x); t.setAttribute("y",a.y-a.s*112-4); t.textContent=a.ad;
     etk.appendChild(t); a._t=t;
-    const t2=document.createElementNS(SVGNS,"text");
-    t2.setAttribute("class","alt"); t2.setAttribute("x",a.x); t2.setAttribute("y",a.y-a.s*112+12); t2.textContent=a.alt;
-    etk.appendChild(t2); a._t2=t2;
     // hover + sürükle
     g.addEventListener("pointerenter",(e)=>{ if(!suruk) ipucu(a,e); });
     g.addEventListener("pointermove",(e)=>{ if(suruk&&suruk.g===g) surukGit(e); else if(!suruk) ipucu(a,e); });
