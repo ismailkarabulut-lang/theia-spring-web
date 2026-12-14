@@ -15,6 +15,8 @@
   #ustbar button{font:600 12px system-ui;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.16);
     background:rgba(255,255,255,.06);color:#eaf2fb;cursor:pointer}
   #ustbar button:hover{background:rgba(127,215,255,.16);border-color:rgba(127,215,255,.5)}
+  #otokirpLbl{display:flex;align-items:center;gap:5px;font:600 11px system-ui;color:#9db6ca;cursor:pointer;user-select:none}
+  #otokirpLbl input{accent-color:#7fd7ff;margin:0}
   #durum{font:600 10.5px ui-monospace,monospace;color:#8fb6d0;min-width:96px;text-align:right}
   #ipucu{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:10;background:rgba(6,18,28,.8);
     border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:6px 14px;color:#9db6ca;font-size:11.5px;white-space:nowrap}
@@ -32,6 +34,8 @@
   <b>SÜS MODU</b>
   <button id="ekleBtn" type="button">＋ Görsel Ekle</button>
   <button id="yenileBtn" type="button">↻ Yenile</button>
+  <button id="kirpBtn" type="button">Zemin Kırp</button>
+  <label id="otokirpLbl"><input type="checkbox" id="otokirp" checked/> yüklemede kırp</label>
   <span id="durum">hazır</span>
   <input id="dosya" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden/>
 </div>
@@ -124,6 +128,68 @@
     });
   }
 
+  function gorselAc(veri){
+    return new Promise(function(res, rej){
+      const i = new Image();
+      i.onload = function(){ res(i); };
+      i.onerror = function(){ rej(new Error("görsel açılamadı")); };
+      i.src = veri;
+    });
+  }
+
+  /* Zemin kırpma: köşe rengine benzeyen pikselleri kenarlardan flood-fill ile şeffaflaştır,
+     sonra şeffaf kenarları atıp içerik sınırına kırp. Köşeler tek renk değilse (foto gibi) dokunmaz. */
+  function zeminKirp(gorsel){
+    const w = gorsel.naturalWidth, h = gorsel.naturalHeight;
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(gorsel, 0, 0);
+    const im = ctx.getImageData(0, 0, w, h);
+    const d = im.data;
+    const kose = [0, (w - 1) * 4, (h - 1) * w * 4, (w * h - 1) * 4];
+    let br = 0, bg = 0, bb = 0;
+    kose.forEach(function(i){ br += d[i]; bg += d[i + 1]; bb += d[i + 2]; });
+    br /= 4; bg /= 4; bb /= 4;
+    let fark = 0;
+    kose.forEach(function(i){
+      fark = Math.max(fark, Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb));
+    });
+    if (fark > 90) return { veri: cv.toDataURL("image/png"), w: w, h: h, kirpildi: false };
+    const tol = 60;
+    const ziyaret = new Uint8Array(w * h);
+    const yigin = [];
+    function benzer(p){
+      const i = p * 4;
+      return (Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb)) <= tol && d[i + 3] > 0;
+    }
+    for (let x = 0; x < w; x++){ if (benzer(x)) yigin.push(x); if (benzer((h - 1) * w + x)) yigin.push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++){ if (benzer(y * w)) yigin.push(y * w); if (benzer(y * w + w - 1)) yigin.push(y * w + w - 1); }
+    while (yigin.length){
+      const p = yigin.pop();
+      if (ziyaret[p] || !benzer(p)) continue;
+      ziyaret[p] = 1;
+      d[p * 4 + 3] = 0;
+      const x = p % w, y = (p / w) | 0;
+      if (x > 0) yigin.push(p - 1);
+      if (x < w - 1) yigin.push(p + 1);
+      if (y > 0) yigin.push(p - w);
+      if (y < h - 1) yigin.push(p + w);
+    }
+    ctx.putImageData(im, 0, 0);
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+      if (d[(y * w + x) * 4 + 3] > 8){
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+    if (maxX < 0) return { veri: cv.toDataURL("image/png"), w: w, h: h, kirpildi: false };
+    const cw = maxX - minX + 1, ch = maxY - minY + 1;
+    const cv2 = document.createElement("canvas"); cv2.width = cw; cv2.height = ch;
+    cv2.getContext("2d").drawImage(cv, minX, minY, cw, ch, 0, 0, cw, ch);
+    return { veri: cv2.toDataURL("image/png"), w: cw, h: ch, kirpildi: true };
+  }
+
   function kirliYap(){
     durum.textContent = "kaydediliyor…";
     clearTimeout(zamanYok);
@@ -208,19 +274,19 @@
     if (!f) return;
     const okuyucu = new FileReader();
     okuyucu.onload = function(){
-      durum.textContent = "yükleniyor…";
-      fetch("/api/harita/sus/gorsel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ad: f.name, veri: okuyucu.result })
-      }).then(function(r){ return r.json(); }).then(function(v){
-        if (!v.tamam) throw new Error(v.hata || "yükleme hatası");
-        const im = new Image();
-        im.onload = function(){
+      gorselAc(okuyucu.result).then(function(im){
+        const kirp = document.getElementById("otokirp").checked;
+        const sonuc = kirp ? zeminKirp(im) : { veri: okuyucu.result, w: im.naturalWidth || 1, h: im.naturalHeight || 1, kirpildi: false };
+        durum.textContent = kirp && sonuc.kirpildi ? "zemin kırpıldı, yükleniyor…" : "yükleniyor…";
+        return fetch("/api/harita/sus/gorsel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ad: f.name, veri: sonuc.veri })
+        }).then(function(r){ return r.json(); }).then(function(v){
+          if (!v.tamam) throw new Error(v.hata || "yükleme hatası");
           const b = vb();
           const w0 = Math.min(120, Math.max(30, b.w * 0.07));
-          const nh = im.naturalHeight || 1, nw = im.naturalWidth || 1;
-          const h0 = w0 * nh / nw;
+          const h0 = w0 * sonuc.h / (sonuc.w || 1);
           const o = {
             id: "s" + Math.random().toString(36).slice(2, 8),
             dosya: v.dosya,
@@ -230,13 +296,33 @@
             h: Math.round(h0 * 10) / 10
           };
           ogeler.push(o); secili = o.id; ciz(); kirliYap();
-        };
-        im.onerror = function(){ durum.textContent = "görsel açılamadı"; };
-        im.src = v.dosya;
-        dosyaGirdi.value = "";
-      }).catch(function(err){ durum.textContent = "hata: " + err.message; });
+        });
+      }).catch(function(err){ durum.textContent = "hata: " + err.message; })
+      .finally(function(){ dosyaGirdi.value = ""; });
     };
     okuyucu.readAsDataURL(f);
+  });
+
+  document.getElementById("kirpBtn").addEventListener("click", function(){
+    if (!secili){ durum.textContent = "önce bir öğe seç"; return; }
+    const o = ogeler.find(function(x){ return x.id === secili; });
+    if (!o) return;
+    durum.textContent = "zemin kırpılıyor…";
+    gorselAc(o.dosya).then(function(im){
+      const sonuc = zeminKirp(im);
+      if (!sonuc.kirpildi){ durum.textContent = "zemin algılanamadı (köşeler tek renk değil)"; return; }
+      return fetch("/api/harita/sus/gorsel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ad: "kirpik.png", veri: sonuc.veri })
+      }).then(function(r){ return r.json(); }).then(function(v){
+        if (!v.tamam) throw new Error(v.hata || "yükleme hatası");
+        o.dosya = v.dosya;
+        o.h = Math.round(o.w * sonuc.h / sonuc.w * 10) / 10;
+        ciz(); kirliYap();
+        durum.textContent = "zemin kırpıldı ✓";
+      });
+    }).catch(function(err){ durum.textContent = "hata: " + err.message; });
   });
 
   // --- açılış ---
