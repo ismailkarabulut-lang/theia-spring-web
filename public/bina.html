@@ -592,8 +592,8 @@ function look(a){const h=hash(a.ad);return LOOK[a.ad]||{sk:SKIN[h%6],ha:HAIR[(h>
 /* Karakter çizimi: özgün oranlar korunarak HD piksel gölgelendirme eklendi */
 function person(c,x,y,a,t){
   const L=look(a),th=a.ad==="Theia",st=a.status,sk=L.sk,ha=L.ha;
-  if(st==="ok"&&((t>>3)&1))y+=1;
-  if(st==="idle")y+=2;
+  /* sabit: zıplama kapalı */
+  /* sabit */
   const fit=th?"#2a3a6a":L.fit,hnd=th?"#4fe3ff":sk;
   if(!th){
     if(L.hs===1)box(c,x-2,y-1,17,12,ha);
@@ -660,8 +660,8 @@ function person(c,x,y,a,t){
   }
   /* Eller + durum */
   if(st==="ok"){
-    R(c,x+2,DK-3+(t&1),2,2,hnd);
-    R(c,x+8,DK-3+((t+1)&1),2,2,hnd);
+    R(c,x+2,DK-3,2,2,hnd);
+    R(c,x+8,DK-3,2,2,hnd);
   }
   else if(st==="err"){
     R(c,x+2,DK-2,2,2,hnd);box(c,x+14,y+5,2,8,fit);R(c,x+14,y+3,2,2,hnd);
