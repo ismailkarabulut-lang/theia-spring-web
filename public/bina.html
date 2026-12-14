@@ -1150,5 +1150,29 @@ loop();
 </style>
 <style>#tabela{max-width:50%!important;padding:6px 14px!important;gap:8px!important}#tabela .a{font-size:clamp(12px,3vw,18px)!important}#tabela #canli{display:none!important}</style>
 <style>#kart{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#05030ad0!important}#kartKutu{background:#110d1c!important;height:auto!important;max-height:82vh!important;overflow-y:auto!important}#kartIc{display:block!important}</style>
+<style>
+#bilgi{display:none;position:relative;z-index:60;min-height:100vh;box-sizing:border-box;background:#0d0a16;color:#edf3ff;padding:16px 18px;overflow-y:auto}
+#bilgi .bg-geri{float:right;background:#142847;color:#cbe8ff;border:2px solid #c49133;border-radius:6px;font:14px monospace;padding:8px 14px;cursor:pointer}
+#bilgi h3{font:22px/1.3 monospace;color:#f0c96b;margin:0 0 4px;letter-spacing:1px;clear:none}
+#bilgi .bg-alt{color:#b29be0;font-size:17px;margin:2px 0 14px}
+#bilgi .bg-bol h5{color:#7fd0f5;font:12px monospace;letter-spacing:1px;margin:16px 0 5px}
+#bilgi .bg-bol p{font-size:20px;line-height:1.3;color:#e4ecfa;margin:0}
+</style>
+<div id="bilgi"></div>
+<script>
+kartAc=function(ad){
+  var d=KART[ODA_DUGUM[ad]],h='';
+  h+='<button class="bg-geri" onclick="kartGeri()">✕ Kapat</button>';
+  h+='<h3>'+esc(ad)+'</h3>';
+  if(d){
+    h+='<div class="bg-alt">'+esc(d.ad)+' · '+esc(d.rol)+'</div>';
+    [['NEDIR',d.nedir],['NE ISE YARAR',d.ise],['VERI',d.veri],['ISLE',d.isle],['CIKTI',d.cikti]].forEach(function(x){h+='<div class="bg-bol"><h5>'+x[0]+'</h5><p>'+esc(x[1]||'-')+'</p></div>';});
+  } else { h+='<div class="bg-bol"><p>Bu oda henuz bir dugume bagli degil.</p></div>'; }
+  var b=document.getElementById('bilgi'); b.innerHTML=h;
+  var bina=document.getElementById('bina'), bgc=document.getElementById('bg');
+  if(bina)bina.style.display='none'; if(bgc)bgc.style.display='none'; b.style.display='block'; b.scrollTop=0;
+};
+function kartGeri(){var b=document.getElementById('bilgi');if(b)b.style.display='none';var bina=document.getElementById('bina'),bgc=document.getElementById('bg');if(bina)bina.style.display='';if(bgc)bgc.style.display='';}
+</script>
 </body>
 </html>
