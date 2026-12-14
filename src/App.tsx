@@ -113,7 +113,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'sahne', 'sistem', 'donanim', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'sahne', 'sistem', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -362,18 +362,6 @@ export default function App() {
               allow="fullscreen"
               allowFullScreen
               className="w-full h-[calc(100vh-150px)] min-h-[560px] block"
-            />
-          </div>
-        )}
-
-        {activeSector === 'donanim' && (
-          <div className="w-full rounded-xl overflow-hidden border border-white/10 bg-black/60">
-            <iframe
-              src="/donanim.html"
-              title="Theia Teknik Çizim"
-              allow="fullscreen"
-              allowFullScreen
-              className="w-full h-[calc(100vh-190px)] min-h-[520px] block"
             />
           </div>
         )}
