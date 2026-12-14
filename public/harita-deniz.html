@@ -59,21 +59,30 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:
 <g id="rk"><ellipse cx="0" cy="0" rx="22" ry="16" fill="#cdbba4"/><path d="M-20 -4 Q-6 -20 12 -12 Q4 -10 -4 -2Z" fill="#efe3cf"/></g>
 <!-- ada tabanı (yer tutucu) -->
 <g id="mi"><ellipse cx="0" cy="72" rx="122" ry="13" fill="#032e3c" opacity=".45" filter="url(#blur)"/><path d="M-112 0 C-112 34 -58 54 0 54 C58 54 112 34 112 0 L106 20 C88 44 50 60 0 60 C-50 60 -88 44 -106 20Z" fill="url(#rock)"/><ellipse cx="0" cy="0" rx="112" ry="36" fill="url(#grass)"/><path d="M-112 0 C-112 34 -58 54 0 54 C58 54 112 34 112 0 L110 8 C104 36 56 58 0 58 C-56 58 -104 36 -110 8Z" fill="#7a5638"/></g>
+
+<linearGradient id="skyU" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="340"><stop offset="0" stop-color="#8fc3d4"/><stop offset=".6" stop-color="#ffd9a0"/><stop offset="1" stop-color="#ffc57a"/></linearGradient>
+<linearGradient id="seaU" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="1030"><stop offset="0" stop-color="#2aa4a6"/><stop offset=".45" stop-color="#0d7f8c"/><stop offset="1" stop-color="#06465a"/></linearGradient>
+<radialGradient id="vigU" gradientUnits="userSpaceOnUse" cx="700" cy="500" r="912"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#021c26" stop-opacity=".45"/></radialGradient>
 </defs>
 
+<!-- yan dolgu (geniş ekranda viewBox genişleyince) -->
+<rect x="-6000" y="0" width="6002" height="340" fill="url(#skyU)"/>
+<rect x="1398" y="0" width="6002" height="340" fill="url(#skyU)"/>
+<rect x="-6000" y="330" width="6002" height="3000" fill="url(#seaU)"/>
+<rect x="1398" y="330" width="6002" height="3000" fill="url(#seaU)"/>
 <!-- ===== ARKAPLAN (kit ile) ===== -->
 <rect x="0" y="0" width="1400" height="340" fill="url(#sky)"/>
 <circle cx="1080" cy="150" r="220" fill="url(#sun)"/><circle cx="1080" cy="150" r="30" fill="#fff6d2"/>
 <g fill="#fff" opacity=".5"><ellipse cx="260" cy="90" rx="80" ry="15"/><ellipse cx="320" cy="78" rx="46" ry="13"/><ellipse cx="760" cy="70" rx="90" ry="14"/></g>
 <rect x="0" y="330" width="1400" height="700" fill="url(#sea)"/>
-<rect x="0" y="330" width="1400" height="24" fill="#ffd9a0" opacity=".3"/>
+<rect x="-6000" y="330" width="14000" height="24" fill="#ffd9a0" opacity=".3"/>
 <path d="M1040 340 L1130 340 L1290 1000 L900 1000Z" fill="url(#refl)" opacity=".6"/>
 
 <!-- ===== İÇERİK KATMANLARI (JS doldurur) ===== -->
 <g id="kuslar"></g>
 <g id="adalar"></g>
 <g id="etiketler"></g>
-<rect x="0" y="0" width="1400" height="1000" fill="url(#vig)" pointer-events="none"/>
+<rect x="-6000" y="-2000" width="14000" height="5000" fill="url(#vigU)" pointer-events="none"/>
 </svg>
 <div id="tip"></div>
 
@@ -85,12 +94,12 @@ const $s=(id)=>document.getElementById(id);
 // ================== 1) ADA YAPILANDIRMASI (burayı düzenle) ==================
 // x,y = ada üst yüzeyi (viewBox koordinatı) · s = ölçek · grup = canlı durum için düğüm grubu
 const ADALAR=[
-  {id:"PATRON",     ad:"PATRON",     alt:"kaptan",        x:700,  y:314, s:1.15, grup:"PATRON",     cinsiyet:"E", sac:"yandan", sacRenk:"#2b1e16", blazer:"#2f4a63", deri:"#e8b48a", tag:"#ffd36b"},
-  {id:"HERMES",     ad:"HERMES",     alt:"çatı · motor",  x:300,  y:545, s:0.84, grup:"HERMES",     cinsiyet:"K", sac:"bob",    sacRenk:"#3a2a1c", blazer:"#6a4fa0", deri:"#f0c39a", tag:"#c9a6ff"},
-  {id:"THEIA",      ad:"THEIA",      alt:"yüzey · ses",   x:1100,  y:545, s:0.88, grup:"THEIA",      cinsiyet:"K", sac:"topuz",  sacRenk:"#5a3a24", blazer:"#2fa8a0", deri:"#e8b48a", tag:"#6be8e0"},
-  {id:"DATACENTER", ad:"DATA CENTER",alt:"veri · bellek", x:330,  y:738, s:0.74, grup:"DATACENTER", cinsiyet:"E", sac:"kisa",   sacRenk:"#1a1410", blazer:"#d88a3f", deri:"#e8b48a", tag:"#ffb86b"},
-  {id:"CONNECTION", ad:"CONNECTION", alt:"kanallar",      x:1070,  y:738, s:0.74, grup:"CONNECTION", cinsiyet:"K", sac:"bob",    sacRenk:"#221712", blazer:"#3f78c8", deri:"#f0c39a", tag:"#8fc8ff"},
-  {id:"ARCHIVE",    ad:"ARCHIVE",    alt:"arşiv · yedek", x:700,  y:742, s:0.72, grup:"ARCHIVE",    cinsiyet:"E", sac:"yandan", sacRenk:"#2a2018", blazer:"#3f9b6a", deri:"#f0c39a", tag:"#7fe0a0"}
+  {id:"PATRON",     ad:"PATRON",     alt:"kaptan",        x:700,  y:330, s:1.3, grup:"PATRON",     cinsiyet:"E", sac:"yandan", sacRenk:"#2b1e16", blazer:"#2f4a63", deri:"#e8b48a", tag:"#ffd36b"},
+  {id:"HERMES",     ad:"HERMES",     alt:"çatı · motor",  x:300,  y:600, s:0.92, grup:"HERMES",     cinsiyet:"K", sac:"bob",    sacRenk:"#3a2a1c", blazer:"#6a4fa0", deri:"#f0c39a", tag:"#c9a6ff"},
+  {id:"THEIA",      ad:"THEIA",      alt:"yüzey · ses",   x:1100,  y:600, s:0.95, grup:"THEIA",      cinsiyet:"K", sac:"topuz",  sacRenk:"#5a3a24", blazer:"#2fa8a0", deri:"#e8b48a", tag:"#6be8e0"},
+  {id:"DATACENTER", ad:"DATA CENTER",alt:"veri · bellek", x:330,  y:855, s:0.86, grup:"DATACENTER", cinsiyet:"E", sac:"kisa",   sacRenk:"#1a1410", blazer:"#d88a3f", deri:"#e8b48a", tag:"#ffb86b"},
+  {id:"CONNECTION", ad:"CONNECTION", alt:"kanallar",      x:1070,  y:855, s:0.86, grup:"CONNECTION", cinsiyet:"K", sac:"bob",    sacRenk:"#221712", blazer:"#3f78c8", deri:"#f0c39a", tag:"#8fc8ff"},
+  {id:"ARCHIVE",    ad:"ARCHIVE",    alt:"arşiv · yedek", x:700,  y:900, s:0.8, grup:"ARCHIVE",    cinsiyet:"E", sac:"yandan", sacRenk:"#2a2018", blazer:"#3f9b6a", deri:"#f0c39a", tag:"#7fe0a0"}
 ];
 const BAGLAR=[["PATRON","HERMES"],["PATRON","THEIA"],["PATRON","ARCHIVE"],["HERMES","THEIA"],["HERMES","DATACENTER"],["HERMES","CONNECTION"],["THEIA","CONNECTION"],["DATACENTER","ARCHIVE"],["CONNECTION","ARCHIVE"]];
 const BOLUM_NODES={
@@ -316,6 +325,19 @@ adaYerlestir();
 kusKur();
 canli(); setInterval(canli,4000);
 requestAnimationFrame(dongu);
+</script>
+
+<script>
+(function(){
+  const s=document.getElementById("sahne");
+  function uyarla(){
+    const a=(window.innerWidth||document.documentElement.clientWidth)/(window.innerHeight||document.documentElement.clientHeight);
+    const base=1400/1000;
+    if(a>base){ const vw=1000*a, x0=(1400-vw)/2; s.setAttribute("viewBox", x0.toFixed(1)+" 0 "+vw.toFixed(1)+" 1000"); }
+    else { s.setAttribute("viewBox","0 0 1400 1000"); }
+  }
+  window.addEventListener("resize", uyarla); uyarla();
+})();
 </script>
 </body>
 </html>
