@@ -660,8 +660,8 @@ function person(c,x,y,a,t){
   }
   /* Eller + durum */
   if(st==="ok"){
-    R(c,x+2,DK-3,2,2,hnd);
-    R(c,x+8,DK-3,2,2,hnd);
+    R(c,x+2,DK-3+(t&1),2,2,hnd);
+    R(c,x+8,DK-3+((t+1)&1),2,2,hnd);
   }
   else if(st==="err"){
     R(c,x+2,DK-2,2,2,hnd);box(c,x+14,y+5,2,8,fit);R(c,x+14,y+3,2,2,hnd);
