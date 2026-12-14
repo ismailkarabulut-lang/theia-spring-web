@@ -3,58 +3,58 @@
   {
    "id": "palm-patron",
    "dosya": "/palmiye.svg",
-   "x": 434.4,
-   "y": 267.8,
-   "w": 129.5,
-   "h": 194.2
+   "x": 492,
+   "y": 227.2,
+   "w": 80.6,
+   "h": 120.9
   },
   {
    "id": "palm-hermes",
    "dosya": "/palmiye.svg",
-   "x": 204.4,
-   "y": 366.8,
-   "w": 99.5,
-   "h": 149.4
+   "x": 97.8,
+   "y": 533.5,
+   "w": 57,
+   "h": 85.6
   },
   {
    "id": "palm-theia",
    "dosya": "/palmiye.svg",
-   "x": 806.9,
-   "y": 469.2,
+   "x": 1003,
+   "y": 531.8,
    "w": 58.9,
    "h": 88.3
   },
   {
    "id": "palm-datacenter",
    "dosya": "/palmiye.svg",
-   "x": 137.2,
-   "y": 638.9,
-   "w": 60.7,
-   "h": 91.2
+   "x": 147.4,
+   "y": 816.8,
+   "w": 53.3,
+   "h": 80
   },
   {
    "id": "palm-connection",
    "dosya": "/palmiye.svg",
-   "x": 1028.1,
-   "y": 701.5,
-   "w": 34.2,
-   "h": 51.3
+   "x": 977.4,
+   "y": 816.8,
+   "w": 53.3,
+   "h": 80
   },
   {
    "id": "palm-archive",
    "dosya": "/palmiye.svg",
-   "x": 545,
-   "y": 657.5,
+   "x": 572,
+   "y": 845.2,
    "w": 49.6,
    "h": 74.4
   },
   {
-   "id": "s7flcmt",
-   "dosya": "/sus/kirpik-mxnn3uai.png",
-   "x": 1416.8,
-   "y": 474.1,
-   "w": 120,
-   "h": 119.4
+   "id": "syubefy",
+   "dosya": "/sus/kirpik-mxnnc4s6.png",
+   "x": 487.9,
+   "y": 451.8,
+   "w": 75.4,
+   "h": 74.4
   }
  ]
 }
