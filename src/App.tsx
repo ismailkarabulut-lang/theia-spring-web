@@ -4,7 +4,6 @@ import { SectorOverview, PersonaSnapshot } from './components/SectorOverview';
 import { SectorOlay } from './components/SectorOlay';
 import { UCLAR } from './config';
 import { SectorSohbet } from './components/SectorSohbet';
-import { SectorCalibration } from './components/SectorCalibration';
 import { SectorKasa } from './components/SectorKasa';
 import { SectorKullanim } from './components/SectorKullanim';
 import { SectorPersona } from './components/SectorPersona';
@@ -33,10 +32,6 @@ export default function App() {
 
   // Calibration settings
   const [sampleIntervalMs, setSampleIntervalMs] = useState<number>(500);
-  const [cpuThreshold, setCpuThreshold] = useState<number>(85);
-  const [memThreshold, setMemThreshold] = useState<number>(90);
-  const [autoFailover, setAutoFailover] = useState<boolean>(false);
-  const [recordTelemetry, setRecordTelemetry] = useState<boolean>(true);
 
   // System latency & core frequency
   const [latencyMs, setLatencyMs] = useState<number>(0);
@@ -113,7 +108,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'sahne', 'sistem', 'security', 'terminal', 'calibration', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'sahne', 'sistem', 'security', 'terminal', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -313,15 +308,6 @@ export default function App() {
     showToast('GÜNLÜK TEMİZLENDİ', 'Güvenlik anomali kayıtları arşivlendi.');
   };
 
-  const handleResetCalibration = () => {
-    if (soundEnabled) sound.playClick();
-    setSampleIntervalMs(500);
-    setCpuThreshold(85);
-    setMemThreshold(90);
-    setAutoFailover(false);
-    setRecordTelemetry(true);
-    showToast('KALİBRASYON SIFIRLANDI', 'Varsayılan aviyonik parametreler yüklendi.');
-  };
 
   return (
     <div className="min-h-screen bg-[#03020A] text-[#e6e0f2] flex flex-col selection:bg-[#7C6EF5]/30 selection:text-white">
@@ -398,47 +384,18 @@ export default function App() {
           <SectorSohbet />
         )}
 
-        {activeSector === 'calibration' && (
-          <SectorCalibration
-            sampleIntervalMs={sampleIntervalMs}
-            onSetSampleInterval={(val) => {
-              if (soundEnabled) sound.playClick();
-              setSampleIntervalMs(val);
-            }}
-            cpuThreshold={cpuThreshold}
-            onSetCpuThreshold={setCpuThreshold}
-            memThreshold={memThreshold}
-            onSetMemThreshold={setMemThreshold}
-            autoFailover={autoFailover}
-            onToggleAutoFailover={(val) => {
-              if (soundEnabled) sound.playClick();
-              setAutoFailover(val);
-            }}
-            recordTelemetry={recordTelemetry}
-            onToggleRecordTelemetry={(val) => {
-              if (soundEnabled) sound.playClick();
-              setRecordTelemetry(val);
-            }}
-            soundEnabled={soundEnabled}
-            onToggleSound={() => {
-              const next = !soundEnabled;
-              setSoundEnabled(next);
-              if (next) sound.playConfirm();
-            }}
-            nodes={nodes}
-            aggregate={aggregate}
-            latencyMs={latencyMs}
-            isLive={isLive}
-            onResetCalibration={handleResetCalibration}
-          />
-        )}
-
         {activeSector === 'kasa' && (
           <SectorKasa />
         )}
 
         {activeSector === 'kullanim' && (
-          <SectorKullanim />
+          <SectorKullanim
+            sampleIntervalMs={sampleIntervalMs}
+            onSetSampleInterval={(val) => {
+              if (soundEnabled) sound.playClick();
+              setSampleIntervalMs(val);
+            }}
+          />
         )}
 
         {activeSector === 'icses' && (

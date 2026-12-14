@@ -1,5 +1,5 @@
 /**
- * SEKTÖR 07 // KULLANIM
+ * SEKTÖR 08 // KULLANIM
  * Kaynak: laptop — theia-nabiz :8777/usage.json (state.db/session_model_usage)
  * Rakamlar ölçümdür; uç okunamazsa "okunamadı" der, tahmin yazmaz.
  */
@@ -54,7 +54,12 @@ const gunEtiket = (gun: string) => {
   return p.length === 3 ? `${p[2]}.${p[1]}` : gun;
 };
 
-export const SectorKullanim: React.FC = () => {
+interface KullanimProps {
+  sampleIntervalMs: number;
+  onSetSampleInterval: (ms: number) => void;
+}
+
+export const SectorKullanim: React.FC<KullanimProps> = ({ sampleIntervalMs, onSetSampleInterval }) => {
   const [veri, setVeri] = useState<Kullanim | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [yukleniyor, setYukleniyor] = useState(true);
@@ -128,7 +133,7 @@ export const SectorKullanim: React.FC = () => {
         <div className="flex items-center gap-2">
           <BarChart3 className="w-3.5 h-3.5 text-[#2DD4BF]" />
           <span className="font-mono text-[9px] font-extrabold tracking-[2px] text-[#7C6EF5] uppercase">
-            SEKTÖR 07 // KULLANIM · BÜTÇE
+            SEKTÖR 08 // KULLANIM · BÜTÇE
           </span>
         </div>
         <div className="flex items-center gap-3 font-mono text-[9.5px] text-[#48465B]">
@@ -234,6 +239,31 @@ export const SectorKullanim: React.FC = () => {
           </div>
         </>
       )}
+
+      {/* Örnekleme periyodu (Kalibrasyon sektöründen taşındı) */}
+      <div className="rounded-[12px] border border-white/10 bg-white/[0.02] p-3">
+        <div className="flex items-center justify-between mb-2 border-b border-white/10 pb-2">
+          <span className="font-mono text-[10px] font-extrabold tracking-[2px] text-[#2DD4BF] uppercase">ÖRNEKLEME PERİYODU</span>
+          <span className="font-mono text-[10px] text-white font-bold">{sampleIntervalMs} MS</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {[100, 250, 500, 1000, 2500].map((ms) => (
+            <button
+              key={ms}
+              type="button"
+              onClick={() => onSetSampleInterval(ms)}
+              className={`px-3 py-1.5 rounded-[7px] font-mono text-[10px] border transition-colors cursor-pointer ${
+                sampleIntervalMs === ms
+                  ? 'bg-[#2DD4BF]/15 border-[#2DD4BF]/50 text-[#2DD4BF]'
+                  : 'border-white/10 text-[#908DA9] hover:border-white/25'
+              }`}
+            >
+              {ms} MS
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 font-mono text-[9.5px] text-[#48465B]">Canlı veri yoklama sıklığı — kokpitin nabzı bu aralıkla çekilir.</div>
+      </div>
     </div>
   );
 };

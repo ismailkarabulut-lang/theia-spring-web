@@ -1,5 +1,5 @@
 /**
- * SEKTÖR 06 // YOLDAŞ KILAVUZU
+ * SEKTÖR 07 // YOLDAŞ KILAVUZU
  * Kaynak: laptop — theia-nabiz :8777/vault.json
  *   (kurallar.md + skill-haritasi.md + gunluk-not.md, theia-nabiz/server.py:569)
  * Uydurma yok: uç okunamazsa "okunamadı" der ve nedenini yazar; boş metin göstermez.
@@ -171,7 +171,7 @@ export const SectorKasa: React.FC = () => {
         <div className="flex items-center gap-2 pb-2 border-b border-white/5">
           <BookOpen className="w-3.5 h-3.5 text-[#2DD4BF]" />
           <span className="font-mono text-[9px] font-extrabold tracking-[2px] text-[#7C6EF5] uppercase">
-            SEKTÖR 06 // YOLDAŞ KILAVUZU
+            SEKTÖR 07 // YOLDAŞ KILAVUZU
           </span>
         </div>
 

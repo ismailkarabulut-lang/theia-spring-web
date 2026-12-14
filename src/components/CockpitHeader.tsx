@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { StatusPill } from './StatusPill';
 import { formatTurkishNumber } from '../utils/telemetry';
-import { Activity, ShieldAlert, Cpu, Terminal, Sliders, Volume2, VolumeX, Pause, Play, Orbit, Globe, BookOpen, BarChart3, UserRound, Zap, Brain } from 'lucide-react';
+import { Activity, ShieldAlert, Cpu, Terminal, Volume2, VolumeX, Pause, Play, Orbit, Globe, BookOpen, BarChart3, UserRound, Zap, Brain } from 'lucide-react';
 
-export type SectorTab = 'harita' | 'sahne' | 'sistem' | 'security' | 'terminal' | 'calibration' | 'kasa' | 'kullanim' | 'persona' | 'icses';
+export type SectorTab = 'harita' | 'sahne' | 'sistem' | 'security' | 'terminal' | 'kasa' | 'kullanim' | 'persona' | 'icses';
 
 interface CockpitHeaderProps {
   activeSector: SectorTab;
@@ -107,27 +107,21 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
       icon: <Brain className="w-3.5 h-3.5" />,
     },
     {
-      id: 'calibration',
-      label: 'KALİBRASYON',
-      sectorCode: 'SEKTÖR 07',
-      icon: <Sliders className="w-3.5 h-3.5" />,
-    },
-    {
       id: 'kasa',
       label: 'YOLDAŞ KILAVUZU',
-      sectorCode: 'SEKTÖR 08',
+      sectorCode: 'SEKTÖR 07',
       icon: <BookOpen className="w-3.5 h-3.5" />,
     },
     {
       id: 'kullanim',
       label: 'KULLANIM',
-      sectorCode: 'SEKTÖR 09',
+      sectorCode: 'SEKTÖR 08',
       icon: <BarChart3 className="w-3.5 h-3.5" />,
     },
     {
       id: 'persona',
       label: 'PERSONA',
-      sectorCode: 'SEKTÖR 10',
+      sectorCode: 'SEKTÖR 09',
       icon: <UserRound className="w-3.5 h-3.5" />,
     },
   ];
