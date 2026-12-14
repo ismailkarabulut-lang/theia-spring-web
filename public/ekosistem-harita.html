@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekosistem Haritası · Theia</title>
+<style>
+  :root {
+    --zemin: #0a0f14;
+    --zemin2: #0d141c;
+    --cam: rgba(15, 23, 32, .78);
+    --cizgi: rgba(255, 255, 255, .07);
+    --yazi: #cfd9e4;
+    --soluk: #7f8d9b;
+    --amber: #ffb454;
+    --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(1200px 700px at 12% -10%, #131e2a 0%, transparent 60%),
+                radial-gradient(900px 600px at 100% 110%, #101a24 0%, transparent 55%),
+                var(--zemin);
+    color: var(--yazi);
+    font: 13px/1.45 system-ui, "Segoe UI", Ubuntu, sans-serif;
+    overflow: hidden;
+  }
+  /* ---------- üst şerit ---------- */
+  #ust {
+    position: fixed; inset: 0 0 auto 0; z-index: 20;
+    background: var(--cam); backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--cizgi);
+    display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
+    padding: 10px 16px 8px;
+  }
+  .marka { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+  .marka b { font-size: 12.5px; letter-spacing: .2em; font-weight: 600; color: #e9f0f7; }
+  .marka span { font-size: 11px; color: var(--soluk); letter-spacing: .06em; }
+  .marka i { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); display: inline-block;
+             box-shadow: 0 0 10px rgba(255,180,84,.6); animation: nefes 5.5s ease-in-out infinite; }
+  #araKutu {
+    display: flex; align-items: center; gap: 8px; max-width: 460px; width: 100%; justify-self: center;
+    background: rgba(8, 13, 18, .8); border: 1px solid var(--cizgi); border-radius: 9px; padding: 6px 11px;
+  }
+  #araKutu:focus-within { border-color: rgba(255, 180, 84, .45); }
+  #araKutu input {
+    all: unset; flex: 1; color: var(--yazi); font: inherit; min-width: 0;
+  }
+  #araKutu input::placeholder { color: #5f6d7b; }
+  #araSayac { font: 11px var(--mono); color: var(--soluk); white-space: nowrap; }
+  .sagUst { display: flex; align-items: center; gap: 12px; font: 11px var(--mono); color: var(--soluk); white-space: nowrap; }
+  .sagUst .canli { color: #68d391; }
+  .sagUst .canli i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #68d391; margin-right: 5px;
+                     box-shadow: 0 0 8px rgba(104,211,145,.7); animation: nefes 4s ease-in-out infinite; }
+  .sagUst .hata { color: #ff8a8a; }
+  /* ---------- katman çipleri ---------- */
+  #cipler {
+    position: fixed; left: 0; right: 0; top: 54px; z-index: 19;
+    display: flex; gap: 7px; padding: 7px 16px 8px; overflow-x: auto; scrollbar-width: none;
+    background: linear-gradient(180deg, rgba(10,15,20,.92) 60%, rgba(10,15,20,0));
+  }
+  #cipler::-webkit-scrollbar { display: none; }
+  .cip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 999px;
+    border: 1px solid var(--cizgi); background: rgba(13, 20, 28, .72); color: var(--yazi);
+    font: 11.5px system-ui, sans-serif; cursor: pointer; white-space: nowrap; user-select: none;
+    transition: opacity .18s, border-color .18s;
+  }
+  .cip:hover { border-color: rgba(255,255,255,.2); }
+  .cip i { width: 7px; height: 7px; border-radius: 50%; background: var(--r); box-shadow: 0 0 7px color-mix(in srgb, var(--r) 70%, transparent); }
+  .cip b { font: 10.5px var(--mono); color: var(--soluk); font-weight: 400; }
+  .cip.kapali { opacity: .34; }
+  .cip.kapali i { box-shadow: none; }
+  /* ---------- sahne ---------- */
+  #sahne { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #sahne.basili { cursor: grabbing; }
+  .bant .zemin { fill: var(--r); fill-opacity: .035; stroke: var(--r); stroke-opacity: .14; }
+  .bant .serit { fill: var(--r); fill-opacity: .55; }
+  .bant text { font-size: 11px; letter-spacing: .16em; font-weight: 600; paint-order: stroke; stroke: #0a0f14; stroke-width: 3px; }
+  .bant .sayi { font: 10px var(--mono); letter-spacing: 0; opacity: .7; }
+  .dugum { cursor: pointer; }
+  .dugum .govde { fill: rgba(13, 22, 31, .92); stroke: var(--r); stroke-opacity: .38; stroke-width: 1; }
+  .dugum:hover .govde { stroke-opacity: .85; fill: rgba(19, 31, 43, .96); }
+  .dugum .nokta { fill: var(--r); }
+  .dugum .etiket { fill: #c3cfdb; font-size: 12px; }
+  .dugum.dosyada-kapali .etiket { fill: #7d8a97; }
+  .dugum.seçili .govde { stroke: var(--amber); stroke-opacity: 1; stroke-width: 1.6;
+                        filter: drop-shadow(0 0 7px rgba(255,180,84,.35)); }
+  .dugum.seçili .etiket { fill: #fff; }
+  .dugum.komsu .govde { stroke-opacity: .95; }
+  .dugum.eslesme .govde { stroke: var(--amber); stroke-opacity: .9; }
+  .dugum:not(.eslesme) { transition: opacity .2s; }
+  #kok.arama-var .dugum:not(.eslesme):not(.seçili):not(.komsu) { opacity: .16; }
+  #kok.arama-var .kenar:not(.vurgu) { opacity: .05; }
+  .halo { fill: none; stroke: #68d391; stroke-opacity: .0; stroke-width: 1; }
+  .halo.acik { stroke-opacity: .38; animation: nefes 6s ease-in-out infinite; }
+  .halo.hata { stroke: #ff7b7b; stroke-opacity: .5; }
+  .durum { fill: #68d391; }
+  .durum.kapali { fill: #4a5764; }
+  .durum.hata { fill: #ff7b7b; }
+  .durum.bilinmiyor { fill: #5f6d7b; }
+  .kenar { fill: none; stroke-width: 1; stroke-opacity: .3; transition: opacity .2s; }
+  #kok.orta .kenar { stroke-opacity: .42; }
+  #kok.yakin .kenar { stroke-opacity: .5; }
+  .kenar.vurgu { stroke-opacity: .95; stroke-width: 1.7; }
+  .kenar.akis { stroke-dasharray: 5 7; animation: akis 1.6s linear infinite; }
+  #kok.arama-var .kenar:not(.vurgu) { stroke-opacity: .04; }
+  .kenar-etiket { font: 10px var(--mono); fill: #9fb0c1; paint-order: stroke; stroke: #0a0f14; stroke-width: 3px; }
+  .kenar-etiket.gizli { display: none; }
+  /* etiket kademeleri */
+  #kok.uzak .dugum .govde { fill: var(--r); fill-opacity: .22; stroke-opacity: .45; }
+  #kok.uzak .dugum.eslesme .govde { fill-opacity: .7; }
+  #kok.uzak .dugum.seçili .govde { fill-opacity: .85; }
+  #kok.uzak .dugum .nokta, #kok.uzak .dugum .durum { opacity: 0; }
+  #kok.uzak .dugum:hover .govde { fill-opacity: .55; }
+  #kok.uzak .etiket { opacity: 0; }
+  #kok.uzak .dugum:hover .etiket, #kok.uzak .dugum.seçili .etiket, #kok.uzak .dugum.eslesme .etiket { opacity: 1; }
+  #kok.orta .dugum.dusuk .etiket { opacity: 0; }
+  #kok.orta .dugum:hover .etiket, #kok.orta .dugum.seçili .etiket, #kok.orta .dugum.eslesme .etiket { opacity: 1; }
+  .etiket { transition: opacity .15s; pointer-events: none; }
+  /* ---------- ipucu ---------- */
+  #ipucu {
+    position: fixed; z-index: 30; pointer-events: none; max-width: 320px;
+    background: rgba(10, 16, 22, .96); border: 1px solid rgba(255,255,255,.12); border-radius: 8px;
+    padding: 7px 10px; font-size: 11.5px; color: var(--yazi); box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    opacity: 0; transition: opacity .12s;
+  }
+  #ipucu.acik { opacity: 1; }
+  #ipucu b { color: #fff; }
+  #ipucu small { color: var(--soluk); display: block; margin-top: 3px; font: 10.5px var(--mono); }
+  /* ---------- detay kartı ---------- */
+  #kart {
+    position: fixed; top: 102px; right: 14px; bottom: 16px; width: min(392px, calc(100vw - 28px)); z-index: 25;
+    background: linear-gradient(180deg, rgba(17, 26, 36, .93), rgba(11, 17, 24, .93));
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,.09); border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55);
+    transform: translateX(calc(100% + 24px)); opacity: 0; transition: transform .22s ease, opacity .22s ease;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #kart.acik { transform: none; opacity: 1; }
+  #kart .kart-ust { display: flex; align-items: center; gap: 8px; padding: 13px 15px 0; }
+  #kart .rozet { font: 10.5px var(--mono); letter-spacing: .12em; padding: 3px 8px; border-radius: 999px;
+                 color: var(--r); border: 1px solid color-mix(in srgb, var(--r) 45%, transparent);
+                 background: color-mix(in srgb, var(--r) 10%, transparent); }
+  #kart .kapat { margin-left: auto; all: unset; cursor: pointer; color: var(--soluk); font-size: 18px; line-height: 1;
+                 padding: 2px 7px; border-radius: 6px; }
+  #kart .kapat:hover { color: #fff; background: rgba(255,255,255,.07); }
+  #kart h2 { margin: 12px 15px 4px; font-size: 18px; font-weight: 600; color: #f1f6fb; word-break: break-word; }
+  #kart .canliSatir { margin: 0 15px 10px; font: 11px var(--mono); color: var(--soluk); }
+  #kart .canliSatir i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  #kart .govde { overflow-y: auto; padding: 0 15px 16px; }
+  #kart .aciklama { margin: 0 0 12px; color: #b8c5d2; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
+  #kart .kaynak { font: 10.5px var(--mono); color: var(--soluk); background: rgba(255,255,255,.04);
+                  border: 1px solid var(--cizgi); border-radius: 6px; padding: 5px 8px; display: inline-block; margin-bottom: 14px; }
+  #kart h3 { font-size: 11px; letter-spacing: .12em; color: var(--soluk); font-weight: 600; margin: 14px 0 7px; }
+  #kart ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  #kart li button {
+    all: unset; display: flex; align-items: center; gap: 7px; width: 100%; padding: 5px 7px; border-radius: 7px;
+    cursor: pointer; font-size: 12px; color: #cdd8e3;
+  }
+  #kart li button:hover { background: rgba(255,255,255,.05); color: #fff; }
+  #kart li .il { font: 10px var(--mono); color: var(--il); border: 1px solid color-mix(in srgb, var(--il) 40%, transparent);
+                 border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+  #kart li .yok { color: var(--soluk); font-style: italic; }
+  /* ---------- denetimler + gösterge ---------- */
+  #zoomKutu { position: fixed; right: 16px; bottom: 16px; z-index: 22; display: flex; flex-direction: column; gap: 5px; }
+  #zoomKutu button {
+    all: unset; width: 32px; height: 32px; text-align: center; line-height: 32px; cursor: pointer;
+    background: var(--cam); border: 1px solid var(--cizgi); border-radius: 8px; color: var(--yazi); font-size: 15px;
+    backdrop-filter: blur(10px);
+  }
+  #zoomKutu button:hover { border-color: rgba(255,255,255,.25); color: #fff; }
+  #gosterge { position: fixed; left: 16px; bottom: 16px; z-index: 22; display: flex; gap: 14px; align-items: center;
+              background: var(--cam); border: 1px solid var(--cizgi); border-radius: 10px; padding: 8px 12px;
+              backdrop-filter: blur(10px); font: 10.5px var(--mono); color: var(--soluk); }
+  #gosterge span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  #gosterge i { width: 12px; height: 2px; border-radius: 2px; background: var(--il); display: inline-block; }
+  #gosterge .n { width: 6px; height: 6px; border-radius: 50%; background: #68d391; }
+  #gosterge .n.kapali { background: #4a5764; }
+  #bosDurum { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 15;
+              color: var(--soluk); font-size: 13px; }
+  @keyframes nefes { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
+  @keyframes akis { to { stroke-dashoffset: -24; } }
+</style>
+</head>
+<body>
+
+<header id="ust">
+  <div class="marka"><i></i><b>THEIA · EKOSİSTEM HARİTASI</b><span>4 envanter dosyası</span></div>
+  <div id="araKutu">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6b7a89" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="ara" placeholder="Ara — ad, açıklama, katman…" autocomplete="off" spellcheck="false">
+    <span id="araSayac"></span>
+  </div>
+  <div class="sagUst" id="sagUst"><span class="canli"><i></i><span id="saat">—</span></span></div>
+</header>
+
+<div id="cipler"></div>
+
+<svg id="sahne" xmlns="http://www.w3.org/2000/svg">
+  <g id="kok">
+    <g id="bantlar"></g>
+    <g id="kenarlar"></g>
+    <g id="dugumler"></g>
+  </g>
+</svg>
+
+<aside id="kart" aria-live="polite"></aside>
+<div id="ipucu"></div>
+
+<div id="zoomKutu">
+  <button id="zArt" title="Yakınlaştır">+</button>
+  <button id="zEks" title="Uzaklaştır">−</button>
+  <button id="zSig" title="Tümünü sığdır">⌂</button>
+</div>
+
+<div id="gosterge">
+  <span><b id="sayD">0</b> düğüm</span>
+  <span><b id="sayK">0</b> kenar</span>
+  <span><i style="--il:#ffb454"></i>tetikler</span>
+  <span><i style="--il:#38a3d1"></i>dinler</span>
+  <span><i style="--il:#e879a6"></i>kullanır</span>
+  <span><i style="--il:#4fd1c5"></i>servis eder</span>
+  <span><i style="--il:#5fd38d"></i>içe alır</span>
+  <span><i style="--il:#6b8fd6"></i>ait</span>
+  <span><span class="n"></span>canlı açık</span>
+  <span><span class="n kapali"></span>kapalı</span>
+</div>
+
+<div id="bosDurum">veri yükleniyor…</div>
+
+<script>
+(() => {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const KATMAN = [
+    { k: 'zamanlanmis', ad: 'ZAMANLANMIŞ', renk: '#ffb454' },
+    { k: 'timer',       ad: 'TİMER',       renk: '#ff8f6b' },
+    { k: 'servis',      ad: 'SERVİS',      renk: '#4fd1c5' },
+    { k: 'port',        ad: 'PORT',        renk: '#38a3d1' },
+    { k: 'hook',        ad: 'HOOK',        renk: '#b48ef7' },
+    { k: 'kanca',       ad: 'KANCA NOKTASI', renk: '#8d7bd8' },
+    { k: 'script',      ad: 'SCRİPT',      renk: '#5fd38d' },
+    { k: 'skill',       ad: 'SKİLL',       renk: '#e879a6' },
+    { k: 'pskill',      ad: 'PLUGİN SKİLL', renk: '#c98ce0' },
+    { k: 'plugin',      ad: 'PLUGİN',      renk: '#e2703a' },
+    { k: 'uygulama',    ad: 'UYGULAMA',    renk: '#8fa3b8' },
+    { k: 'ekran',       ad: 'KOKPİT EKRANI', renk: '#b6c2cf' },
+    { k: 'proje',       ad: 'PROJE',       renk: '#6b8fd6' },
+    { k: 'veri',        ad: 'VERİ',        renk: '#9aa7b2' },
+    { k: 'kimlik',      ad: 'KİMLİK / AYAR', renk: '#c7d2de' }
+  ];
+  const RENK = Object.fromEntries(KATMAN.map(x => [x.k, x.renk]));
+  const ILISKI = { 'tetikler': '#ffb454', 'zamanlar': '#ff8f6b', 'dinler': '#38a3d1', 'kullanır': '#e879a6',
+                   'servis eder': '#4fd1c5', 'içe alır': '#5fd38d', 'ait': '#6b8fd6' };
+
+  const $ = (s) => document.querySelector(s);
+  const svg = $('#sahne'), kok = $('#kok'), bantlar = $('#bantlar'), kenarlarG = $('#kenarlar'), dugumlerG = $('#dugumler');
+  const kart = $('#kart'), ipucu = $('#ipucu'), ara = $('#ara');
+
+  const durum = {
+    dugumler: [], kenarlar: [], canli: null, ozet: null,
+    gizli: new Set(JSON.parse(localStorage.getItem('eko-gizli') || '[]')),
+    secili: null, arama: '', k: 1, tx: 0, ty: 0, konum: {},
+  };
+  const M = { H: 28, DY: 6, KOL_MAX: 1340, BANT_BASLIK: 40, BANT_PAY: 14, BANT_ARA: 30, UST_BOSLUK: 120, UST: 24 };
+
+  /* ---------- yardımcılar ---------- */
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const kisalt = (s, n) => { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const tr = (s) => String(s || '').toLocaleLowerCase('tr');
+  const dugum = (id) => durum.dugumler.find(d => d.id === id);
+
+  /* ---------- canlı durum çözümü ---------- */
+  function canliDurumu(d) {
+    const c = durum.canli; if (!c) return null;
+    if (d.katman === 'servis' || d.katman === 'timer') {
+      const birim = d.ad + (d.katman === 'timer' ? '.timer' : '.service');
+      const s = c.sistemd && c.sistemd[birim];
+      if (!s) return { sinif: 'bilinmiyor', yazi: 'birim yok' };
+      if (s.aktif === 'active') return { sinif: 'acik', yazi: d.katman === 'timer' ? 'aktif · ' + s.alt : 'çalışıyor' };
+      if (s.aktif === 'failed') return { sinif: 'hata', yazi: 'hata' };
+      return { sinif: 'kapali', yazi: 'kapalı' };
+    }
+    if (d.katman === 'port') {
+      const p = d.ad.replace(':', '');
+      return c.portlar && c.portlar[p] ? { sinif: 'acik', yazi: 'dinleniyor' } : { sinif: 'kapali', yazi: 'kapalı' };
+    }
+    return null;
+  }
+
+  /* ---------- yerleşim ---------- */
+  function duzenle() {
+    const gorunur = new Set(KATMAN.filter(k => !durum.gizli.has(k.k)).map(k => k.k));
+    let x = 40, enYuksek = 0;
+    durum.bantlar = [];
+    for (const kat of KATMAN) {
+      if (!gorunur.has(kat.k)) continue;
+      const liste = durum.dugumler.filter(d => d.katman === kat.k);
+      if (!liste.length) continue;
+      const enGeniş = Math.min(232, Math.max(96, 34 + Math.max(...liste.map(d => String(d.ad).length)) * 6.4));
+      const kolBoyu = Math.floor((M.KOL_MAX - M.BANT_BASLIK) / (M.H + M.DY));
+      const kolSayisi = Math.max(1, Math.ceil(liste.length / kolBoyu));
+      const bantGen = kolSayisi * enGeniş + (kolSayisi - 1) * 18 + 2 * M.BANT_PAY;
+      let enAlt = 0;
+      liste.forEach((d, i) => {
+        const kol = Math.floor(i / kolBoyu);
+        const sira = i % kolBoyu;
+        d._x = x + M.BANT_PAY + kol * (enGeniş + 18);
+        d._y = M.UST_BOSLUK + M.BANT_BASLIK + sira * (M.H + M.DY);
+        d._w = enGeniş;
+        d._h = M.H;
+        enAlt = Math.max(enAlt, d._y + d._h);
+      });
+      durum.bantlar.push({ k: kat.k, ad: kat.ad, renk: kat.renk, x, y: M.UST_BOSLUK, w: bantGen,
+                           h: enAlt - M.UST_BOSLUK + M.BANT_PAY, sayi: liste.length });
+      enYuksek = Math.max(enYuksek, enAlt + M.BANT_PAY);
+      x += bantGen + M.BANT_ARA;
+    }
+    durum.alan = { w: x, h: enYuksek + 30 };
+    for (const d of durum.dugumler) if (d._x == null) { d._x = -9999; d._y = -9999; d._w = 0; d._h = 0; }
+  }
+
+  /* ---------- çizim ---------- */
+  function ciz() {
+    const gecerli = new Set(durum.dugumler.filter(d => !durum.gizli.has(d.katman)).map(d => d.id));
+    const derece = {};
+    for (const e of durum.kenarlar) { derece[e.k] = (derece[e.k] || 0) + 1; derece[e.h] = (derece[e.h] || 0) + 1; }
+
+    /* bantlar */
+    bantlar.innerHTML = durum.bantlar.map(b => `
+      <g class="bant" style="--r:${b.renk}">
+        <rect class="zemin" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12"></rect>
+        <rect class="serit" x="${b.x + 12}" y="${b.y - 1}" width="${Math.min(b.w - 24, 46)}" height="2.5" rx="1.2"></rect>
+        <text class="bantAd" x="${b.x + M.BANT_PAY}" y="${b.y + 22}" fill="${b.renk}">${esc(b.ad)}</text>
+        <text class="sayi" x="${b.x + b.w - M.BANT_PAY}" y="${b.y + 22}" text-anchor="end" fill="${b.renk}">${b.sayi}</text>
+      </g>`).join('');
+
+    /* kenarlar */
+    let kHtml = '', eHtml = '';
+    const iliskiSay = {};
+    for (const e of durum.kenarlar) {
+      if (!gecerli.has(e.k) || !gecerli.has(e.h)) continue;
+      iliskiSay[e.tur] = (iliskiSay[e.tur] || 0) + 1;
+      const a = dugum(e.k), b = dugum(e.h);
+      if (!a || !b) continue;
+      const renk = ILISKI[e.tur] || '#7f8d9b';
+      const ay = a._y + a._h / 2, by = b._y + b._h / 2;
+      let d, lx, ly;
+      if (b._x >= a._x + a._w) {
+        const x1 = a._x + a._w, x2 = b._x, c = Math.max(46, (x2 - x1) * 0.42);
+        d = `M${x1},${ay} C${x1 + c},${ay} ${x2 - c},${by} ${x2},${by}`;
+        lx = (x1 + x2) / 2; ly = (ay + by) / 2 - 4;
+      } else if (b._x + b._w <= a._x) {
+        const x1 = a._x, x2 = b._x + b._w, c = Math.max(46, (x1 - x2) * 0.42);
+        d = `M${x1},${ay} C${x1 - c},${ay} ${x2 + c},${by} ${x2},${by}`;
+        lx = (x1 + x2) / 2; ly = (ay + by) / 2 - 4;
+      } else {
+        const x1 = a._x + a._w, x2 = b._x + b._w, c = Math.max(x1, x2) + 54;
+        d = `M${x1},${ay} C${c},${ay} ${c},${by} ${x2},${by}`;
+        lx = c + 6; ly = (ay + by) / 2;
+      }
+      kHtml += `<path class="kenar bisa" data-k="${esc(e.k)}" data-h="${esc(e.h)}" d="${d}" stroke="${renk}"></path>`;
+      eHtml += `<text class="kenar-etiket gizli" data-k="${esc(e.k)}" data-h="${esc(e.h)}" x="${lx}" y="${ly}" text-anchor="middle">${esc(e.tur)}</text>`;
+    }
+    kenarlarG.innerHTML = kHtml + eHtml;
+
+    /* düğümler */
+    dugumlerG.innerHTML = durum.dugumler.map(d => {
+      if (durum.gizli.has(d.katman)) return '';
+      const renk = RENK[d.katman] || '#7f8d9b';
+      const cd = canliDurumu(d);
+      const sinif = ['dugum', (d.durumDosya === 'kapali' ? 'dosyada-kapali' : ''), (derece[d.id] < 2 ? 'dusuk' : '')].join(' ');
+      const etiket = kisalt(d.ad, d._w > 150 ? 30 : 18);
+      const durumR = cd ? `<circle class="durum ${cd.sinif === 'acik' ? '' : cd.sinif}" cx="${d._x + d._w - 9}" cy="${d._y + d._h / 2}" r="3"></circle>` : '';
+      const halo = cd && cd.sinif === 'acik' ? `<rect class="halo acik" x="${d._x - 2}" y="${d._y - 2}" width="${d._w + 4}" height="${d._h + 4}" rx="9"></rect>` : '';
+      return `<g class="${sinif}" data-id="${esc(d.id)}" style="--r:${renk}">
+        ${halo}
+        <rect class="govde" x="${d._x}" y="${d._y}" width="${d._w}" height="${d._h}" rx="7"></rect>
+        <circle class="nokta" cx="${d._x + 11}" cy="${d._y + d._h / 2}" r="3.4" fill="${renk}"></circle>
+        <text class="etiket" x="${d._x + 20}" y="${d._y + d._h / 2 + 4}">${esc(etiket)}</text>
+        ${durumR}
+      </g>`;
+    }).join('');
+
+    $('#sayD').textContent = durum.dugumler.filter(d => !durum.gizli.has(d.katman)).length;
+    $('#sayK').textContent = Object.values(iliskiSay).reduce((a, b) => a + b, 0);
+    if (durum.secili) boya();
+  }
+
+  /* ---------- seçim / vurgu ---------- */
+  function boya() {
+    const id = durum.secili;
+    dugumlerG.querySelectorAll('.dugum').forEach(g => {
+      g.classList.toggle('seçili', g.dataset.id === id);
+      g.classList.remove('komsu');
+    });
+    const komsu = new Set();
+    kenarlarG.querySelectorAll('.kenar').forEach(p => {
+      const ilgili = p.dataset.k === id || p.dataset.h === id;
+      p.classList.toggle('vurgu', ilgili);
+      p.classList.toggle('akis', ilgili);
+      if (ilgili) { komsu.add(p.dataset.k); komsu.add(p.dataset.h); }
+    });
+    kenarlarG.querySelectorAll('.kenar-etiket').forEach(t => {
+      t.classList.toggle('gizli', !(t.dataset.k === id || t.dataset.h === id));
+    });
+    komsu.delete(id);
+    dugumlerG.querySelectorAll('.dugum').forEach(g => g.classList.toggle('komsu', komsu.has(g.dataset.id)));
+  }
+
+  function kartAc(id) {
+    const d = dugum(id); if (!d) return;
+    durum.secili = id; boya();
+    const kat = KATMAN.find(k => k.k === d.katman) || { ad: d.katman, renk: '#7f8d9b' };
+    const cd = canliDurumu(d);
+    const gelen = durum.kenarlar.filter(e => e.h === id), giden = durum.kenarlar.filter(e => e.k === id);
+    const satir = (e, yon) => {
+      const o = dugum(yon === 'giden' ? e.h : e.k);
+      if (!o) return '';
+      const ok = yon === 'giden' ? '→' : '←';
+      return `<li><button data-git="${esc(o.id)}"><span class="il" style="--il:${ILISKI[e.tur] || '#7f8d9b'}">${esc(e.tur)} ${ok}</span>${esc(o.ad)}</button></li>`;
+    };
+    kart.innerHTML = `
+      <div class="kart-ust">
+        <span class="rozet" style="--r:${kat.renk}">${esc(kat.ad)}</span>
+        <button class="kapat" title="Kapat (ESC)">×</button>
+      </div>
+      <h2>${esc(d.ad)}</h2>
+      <div class="canliSatir">${cd ? `<i style="background:${cd.sinif === 'acik' ? '#68d391' : cd.sinif === 'hata' ? '#ff7b7b' : '#4a5764'}"></i>canlı: ${esc(cd.yazi)}` : 'canlı durum izlenmiyor'}</div>
+      <div class="govde">
+        <p class="aciklama">${esc(d.aciklama || '—')}</p>
+        <span class="kaynak">${esc(d.kaynak || '')}</span>
+        <h3>GİDEN BAĞLANTI · ${giden.length}</h3>
+        <ul>${giden.length ? giden.map(e => satir(e, 'giden')).join('') : '<li><span class="yok">yok</span></li>'}</ul>
+        <h3>GELEN BAĞLANTI · ${gelen.length}</h3>
+        <ul>${gelen.length ? gelen.map(e => satir(e, 'gelen')).join('') : '<li><span class="yok">yok</span></li>'}</ul>
+      </div>`;
+    kart.classList.add('acik');
+    kart.querySelector('.kapat').onclick = kartKapat;
+    kart.querySelectorAll('[data-git]').forEach(b => b.onclick = () => {
+      const hedef = dugum(b.dataset.git);
+      kartAc(b.dataset.git);
+      if (hedef._x > -9999) merkezle(hedef);
+    });
+  }
+  function kartKapat() {
+    durum.secili = null; kart.classList.remove('acik'); boya();
+    kenarlarG.querySelectorAll('.kenar-etiket').forEach(t => t.classList.add('gizli'));
+  }
+  function merkezle(d) {
+    const vw = innerWidth, vh = innerHeight;
+    durum.tx = vw / 2 - (d._x + d._w / 2) * durum.k - (durum.secili ? 190 : 0);
+    durum.ty = vh / 2 - (d._y + d._h / 2) * durum.k;
+    uygula();
+  }
+
+  /* ---------- görünüm (zoom/pan) ---------- */
+  function uygula() {
+    kok.setAttribute('transform', `translate(${durum.tx},${durum.ty}) scale(${durum.k})`);
+    kok.classList.toggle('uzak', durum.k < 0.62);
+    kok.classList.toggle('orta', durum.k >= 0.62 && durum.k < 0.92);
+    kok.classList.toggle('yakin', durum.k >= 0.92);
+    /* bant başlığı ekranda ~12px kalsın: zoom ile ters ölçekle */
+    const boy = Math.min(46, 12.5 / Math.max(0.18, durum.k));
+    bantlar.querySelectorAll('.bantAd').forEach(t => t.setAttribute('font-size', boy.toFixed(1)));
+    bantlar.querySelectorAll('.sayi').forEach(t => t.setAttribute('font-size', (boy * 0.8).toFixed(1)));
+  }
+  function sigdir() {
+    const a = durum.alan; if (!a) return;
+    const vw = innerWidth, vh = innerHeight - 96;
+    const k = Math.min(vw / a.w, (vh) / (a.h - M.UST_BOSLUK + 20), 1.15);
+    durum.k = Math.max(0.2, k);
+    durum.tx = (vw - a.w * durum.k) / 2;
+    durum.ty = 96 + Math.max(0, (vh - (a.h - M.UST_BOSLUK) * durum.k) / 2) - M.UST_BOSLUK * durum.k;
+    uygula();
+  }
+  svg.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const r = svg.getBoundingClientRect();
+    const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    const once = durum.k;
+    const yeni = Math.min(2.6, Math.max(0.18, once * Math.exp(-ev.deltaY * 0.0014)));
+    durum.tx = mx - (mx - durum.tx) * (yeni / once);
+    durum.ty = my - (my - durum.ty) * (yeni / once);
+    durum.k = yeni;
+    uygula();
+  }, { passive: false });
+
+  let suruk = null;
+  svg.addEventListener('pointerdown', (ev) => {
+    if (ev.target.closest('.dugum')) return;
+    suruk = { x: ev.clientX, y: ev.clientY, tx: durum.tx, ty: durum.ty };
+    svg.classList.add('basili');
+    svg.setPointerCapture(ev.pointerId);
+  });
+  svg.addEventListener('pointermove', (ev) => {
+    if (!suruk) return;
+    durum.tx = suruk.tx + (ev.clientX - suruk.x);
+    durum.ty = suruk.ty + (ev.clientY - suruk.y);
+    uygula();
+  });
+  const surukBit = () => { suruk = null; svg.classList.remove('basili'); };
+  svg.addEventListener('pointerup', surukBit);
+  svg.addEventListener('pointercancel', surukBit);
+
+  /* ---------- düğüm tıklama + ipucu ---------- */
+  dugumlerG.addEventListener('click', (ev) => {
+    const g = ev.target.closest('.dugum');
+    if (!g) return;
+    if (durum.secili === g.dataset.id) kartKapat(); else kartAc(g.dataset.id);
+  });
+  dugumlerG.addEventListener('mousemove', (ev) => {
+    const g = ev.target.closest('.dugum');
+    if (!g) { ipucu.classList.remove('acik'); return; }
+    const d = dugum(g.dataset.id); if (!d) return;
+    const cd = canliDurumu(d);
+    const kat = KATMAN.find(k => k.k === d.katman);
+    ipucu.innerHTML = `<b>${esc(d.ad)}</b><small>${esc(kat ? kat.ad : d.katman)}${cd ? ' · ' + esc(cd.yazi) : ''} · ${esc(d.kaynak || '')}</small>${esc(kisalt(d.aciklama || '', 130))}`;
+    ipucu.style.left = Math.min(innerWidth - 330, ev.clientX + 14) + 'px';
+    ipucu.style.top = Math.min(innerHeight - 90, ev.clientY + 14) + 'px';
+    ipucu.classList.add('acik');
+  });
+  dugumlerG.addEventListener('mouseleave', () => ipucu.classList.remove('acik'));
+
+  /* ---------- arama ---------- */
+  function araUygula() {
+    const q = tr(ara.value.trim());
+    durum.arama = q;
+    let n = 0;
+    dugumlerG.querySelectorAll('.dugum').forEach(g => {
+      const d = dugum(g.dataset.id); if (!d) return;
+      const es = !q || tr(d.ad).includes(q) || tr(d.aciklama).includes(q) || tr(d.katman).includes(q);
+      g.classList.toggle('eslesme', !!q && es);
+      if (q && es) n++;
+    });
+    kok.classList.toggle('arama-var', !!q);
+    $('#araSayac').textContent = q ? `${n} / ${durum.dugumler.length}` : '';
+  }
+  ara.addEventListener('input', araUygula);
+  ara.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      const ilk = dugumlerG.querySelector('.dugum.eslesme');
+      if (ilk) { kartAc(ilk.dataset.id); const d = dugum(ilk.dataset.id); if (d._x > -9999) merkezle(d); }
+    }
+  });
+
+  /* ---------- katman çipleri ---------- */
+  function cipleriCiz() {
+    const kap = $('#cipler');
+    kap.innerHTML = '';
+    for (const kat of KATMAN) {
+      const adet = durum.dugumler.filter(d => d.katman === kat.k).length;
+      if (!adet) continue;
+      const b = document.createElement('button');
+      b.className = 'cip' + (durum.gizli.has(kat.k) ? ' kapali' : '');
+      b.style.setProperty('--r', kat.renk);
+      b.innerHTML = `<i></i>${esc(kat.ad.charAt(0) + kat.ad.slice(1).toLocaleLowerCase('tr'))} <b>${adet}</b>`;
+      b.dataset.k = kat.k;
+      b.onclick = () => {
+        if (durum.gizli.has(kat.k)) durum.gizli.delete(kat.k); else durum.gizli.add(kat.k);
+        localStorage.setItem('eko-gizli', JSON.stringify([...durum.gizli]));
+        b.classList.toggle('kapali');
+        duzenle(); ciz(); sigdir();
+      };
+      kap.appendChild(b);
+    }
+  }
+
+  /* ---------- veri ---------- */
+  function ustYaz(v) {
+    const hata = v.hata || (v.canli && v.canli.hata);
+    $('#sagUst').innerHTML = `<span class="canli"><i></i><span id="saat">${new Date().toLocaleTimeString('tr-TR')}</span></span>`
+      + (hata ? `<span class="hata" title="${esc(hata)}">canlı veri eksik</span>` : '');
+  }
+  function veriAl(v) {
+    const ilk = !durum.dugumler.length;
+    durum.dugumler = v.dugumler || [];
+    durum.kenarlar = v.kenarlar || [];
+    durum.canli = v.canli || null;
+    durum.ozet = v.ozet || null;
+    ustYaz(v);
+    if (!durum.dugumler.length) { $('#bosDurum').style.display = 'flex'; return; }
+    cipleriCiz(); duzenle(); ciz();
+    if (ilk) sigdir(); else uygula();
+    if (durum.secili) kartAc(durum.secili);
+    $('#bosDurum').style.display = 'none';
+  }
+
+  async function veriCek() {
+    try {
+      const q = durum.ozet ? `?ozet=${encodeURIComponent(durum.ozet)}` : '';
+      const r = await fetch('/api/ekosistem-harita' + q, { cache: 'no-store' });
+      const v = await r.json();
+      if (v.degismedi) {
+        durum.canli = v.canli;
+        ustYaz(v);
+        ciz();                                   /* yalnız canlı durum tazelenir; zoom/pan korunur */
+        if (durum.secili) kartAc(durum.secili);
+      } else {
+        veriAl(v);
+      }
+    } catch (e) {
+      $('#sagUst').innerHTML = `<span class="hata">sunucuya ulaşılamadı — ${esc(String(e.message || e))}</span>`;
+    }
+  }
+
+  /* ---------- denetimler ---------- */
+  $('#zArt').onclick = () => { durum.k = Math.min(2.6, durum.k * 1.25); uygula(); };
+  $('#zEks').onclick = () => { durum.k = Math.max(0.18, durum.k / 1.25); uygula(); };
+  $('#zSig').onclick = sigdir;
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      if (kart.classList.contains('acik')) kartKapat();
+      else if (ara.value) { ara.value = ''; araUygula(); }
+      else if (durum.gizli.size) { durum.gizli.clear(); localStorage.setItem('eko-gizli', '[]'); cipleriCiz(); duzenle(); ciz(); sigdir(); }
+    }
+    if (ev.key === '/' && document.activeElement !== ara) { ev.preventDefault(); ara.focus(); }
+  });
+  addEventListener('resize', () => { if (durum.alan) uygula(); });
+
+  veriCek();
+  setInterval(veriCek, 8000);
+})();
+</script>
+</body>
+</html>

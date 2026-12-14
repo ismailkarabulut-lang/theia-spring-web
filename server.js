@@ -878,7 +878,7 @@ app.get('/api/zihin', async (_req, res) => {
   }
 });
 
-for (const sayfa of ['harita-deniz.html', 'harita-sus.html', 'palmiye.svg', 'sistem.html']) {
+for (const sayfa of ['harita-deniz.html', 'harita-sus.html', 'palmiye.svg', 'sistem.html', 'ekosistem-harita.html']) {
   app.get('/' + sayfa, (req, res) => res.sendFile(path.join(KOK, 'public', sayfa)));
 }
 
@@ -1020,6 +1020,364 @@ app.get('/api/hud', async (req, res) => {
   } catch (e) {
     res.status(500).json({ hata: String((e && e.message) || e) });
   }
+});
+
+/* ==== EKOSİSTEM HARİTASI — ayrıştırıcı + canlı durum ======================
+   Kaynak: ~/Masaüstü/ekosistem.md · calisan-scriptler.md · calisan-hook-skill.md ·
+           calisan-plugin-uygulama.md . Dosyalara DOKUNULMAZ; her düğüm kaynak:satır taşır.
+   Canlı katman: systemctl --user (servis/timer durumu) + ss -ltnH (dinlenen portlar).
+   ========================================================================= */
+/* Ekosistem haritası ayrıştırıcı — 4 markdown dosyası → düğüm + kenar.
+   Kaynak dosyalara dokunmaz, yalnız okur. Sayı uydurmaz: her düğüm kaynak dosya:satır taşır. */
+
+const EHA_EV = process.env.HOME || '/home/ismail';
+const EHA_DOSYALAR = {
+  ekosistem: path.join(EHA_EV, 'Masaüstü', 'ekosistem.md'),
+  scriptler: path.join(EHA_EV, 'Masaüstü', 'calisan-scriptler.md'),
+  hooks: path.join(EHA_EV, 'Masaüstü', 'calisan-hook-skill.md'),
+  pluginler: path.join(EHA_EV, 'Masaüstü', 'calisan-plugin-uygulama.md'),
+};
+
+const ehaSade = (s) => (s || '')
+  .toLocaleLowerCase('tr')
+  .replace(/ı/g, 'i').replace(/İ/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
+  .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
+  .replace(/[^a-z0-9]+/g, '');
+
+function ehaSlug(s) {
+  return (s || '').toLocaleLowerCase('tr')
+    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function ehaAyristir() {
+  const dugumler = new Map();
+  const kenarlar = [];
+  const ekle = (d) => { if (!dugumler.has(d.id)) dugumler.set(d.id, d); return dugumler.get(d.id); };
+  const bagla = (k, h, tur) => {
+    if (!k || !h || k === h) return;
+    if (kenarlar.some(e => e.k === k && e.h === h && e.tur === tur)) return;
+    kenarlar.push({ k, h, tur });
+  };
+
+  /* ---------- 1) ekosistem.md ---------- */
+  const ev = fs.readFileSync(EHA_DOSYALAR.ekosistem, 'utf8').split('\n');
+  let bolum = 0;
+  const satirNo = (i) => `ekosistem.md:${i + 1}`;
+  for (let i = 0; i < ev.length; i++) {
+    const l = ev[i];
+    const b = l.match(/^## (\d+)\)/);
+    if (b) { bolum = Number(b[1]); continue; }
+
+    if (bolum === 1) {
+      const m = l.match(/^- \*\*(.+?)\*\* — (.*)$/);
+      if (m) ekle({ id: 'cron:' + ehaSlug(m[1]), ad: m[1], katman: 'zamanlanmis',
+                    aciklama: m[2].trim(), kaynak: satirNo(i), dosya: 'ekosistem.md' });
+    }
+    if (bolum === 2) {
+      const m = l.match(/^- \*\*(Timer'lar|Uzun süreli servisler \(aktif\)|Kapalı \([\d.]+\)):\*\* (.*)$/);
+      if (m) {
+        const tur = m[1].startsWith('Timer') ? 'timer' : m[1].startsWith('Uzun') ? 'servis' : 'kapali';
+        for (const parca of m[2].split('·')) {
+          const t = parca.trim(); if (!t) continue;
+          if (tur === 'kapali') {
+            const ad = t.replace(/\s*\(.*$/, '').trim();
+            const aciklama = (t.match(/\((.*)\)/) || [])[1] || '';
+            const katman = ad.endsWith('.timer') ? 'timer' : 'servis';
+            const temiz = ad.replace(/\.timer$/, '');
+            ekle({ id: `${katman}:${ehaSlug(temiz)}`, ad: temiz, katman, aciklama: `kapalı — ${aciklama}`,
+                   kaynak: satirNo(i), dosya: 'ekosistem.md', durumDosya: 'kapali' });
+            const pm = aciklama.match(/:(\d+)/);
+            if (pm) { /* port 8000/8188 zaten kendi açıklamasında kapalı */ }
+          } else {
+            ekle({ id: `${tur}:${ehaSlug(t)}`, ad: t, katman: tur,
+                   aciklama: tur === 'timer' ? 'systemd kullanıcı timer' : 'uzun süreli aktif servis',
+                   kaynak: satirNo(i), dosya: 'ekosistem.md' });
+          }
+        }
+      }
+    }
+    if (bolum === 3) {
+      const re = /`:(\d+)`\s*(?:—\s*([^·]+))?/g;
+      let m;
+      while ((m = re.exec(l)) !== null) {
+        const port = m[1];
+        let aciklama = (m[2] || '').replace(/\*\*/g, '').trim();
+        const kapali = /kapalı/.test(aciklama);
+        ekle({ id: 'port:' + port, ad: ':' + port, katman: 'port',
+               aciklama: aciklama || 'açık port', kaynak: satirNo(i), dosya: 'ekosistem.md',
+               durumDosya: kapali ? 'kapali' : null });
+      }
+    }
+    if (bolum === 4) {
+      const re = /\*\*(.+?)\*\*(?:\s*\((.+?)\))?/g;
+      let m;
+      while ((m = re.exec(l)) !== null) {
+        ekle({ id: 'proje:' + ehaSlug(m[1]), ad: m[1], katman: 'proje', takmaAd: m[2] || '',
+               aciklama: (m[2] ? m[2] + ' — ' : '') + '~/projeler/' + m[1], kaynak: satirNo(i), dosya: 'ekosistem.md' });
+      }
+    }
+    if (bolum === 5) {
+      const m = l.match(/^- `([^`]+)`(.*)$/);
+      if (m) {
+        const ad = m[1];
+        const aciklama = m[2].replace(/^\s*—\s*/, '').replace(/\*\*/g, '').trim();
+        ekle({ id: 'veri:' + ehaSlug(ad), ad, katman: 'veri', aciklama: aciklama || 'veri',
+               kaynak: satirNo(i), dosya: 'ekosistem.md' });
+      }
+    }
+    if (bolum === 6) {
+      if (/^Kokpit ekranları/.test(l.replace(/^- /, ''))) {
+        const parca = l.match(/\(([^)]+)/);
+        const adlar = parca ? parca[1].split('·').map(s => s.trim()).filter(Boolean) : [];
+        for (const ad of adlar)
+          ekle({ id: 'ekran:' + ehaSlug(ad), ad: ad + '.html', katman: 'ekran',
+                 aciklama: 'kokpit ekranı · public/' + ad + '.html', kaynak: satirNo(i), dosya: 'ekosistem.md' });
+      } else {
+        const re = /`([^`]+)`/g;
+        let m;
+        while ((m = re.exec(l)) !== null) {
+          const ad = m[1];
+          ekle({ id: 'kimlik:' + ehaSlug(ad), ad, katman: 'kimlik', aciklama: 'yapılandırma / kimlik dosyası',
+                 kaynak: satirNo(i), dosya: 'ekosistem.md' });
+        }
+      }
+    }
+  }
+
+  /* ---------- 2) calisan-scriptler.md ---------- */
+  const sc = fs.readFileSync(EHA_DOSYALAR.scriptler, 'utf8').split('\n');
+  let sonScript = null;
+  for (let i = 0; i < sc.length; i++) {
+    const l = sc[i];
+    const m = l.match(/^- \*\*(.+?)\*\* — (.*)$/);
+    if (m) {
+      sonScript = ekle({ id: 'script:' + ehaSlug(m[1]), ad: m[1], katman: 'script',
+                         aciklama: m[2].trim(), kaynak: `calisan-scriptler.md:${i + 1}`, dosya: 'calisan-scriptler.md',
+                         baglantilar: [] });
+      sonScript.baglantilar = [];
+      continue;
+    }
+    const b = l.match(/^\s+_bağlantı:_ (.*)$/);
+    if (b && sonScript) sonScript.baglantilar = b[1].split(',').map(s => s.trim()).filter(Boolean);
+  }
+
+  /* ---------- 3) calisan-hook-skill.md ---------- */
+  const hs = fs.readFileSync(EHA_DOSYALAR.hooks, 'utf8').split('\n');
+  let bolumAd = '';
+  let sonKayit = null;
+  for (let i = 0; i < hs.length; i++) {
+    const l = hs[i];
+    if (l.startsWith('## ')) { bolumAd = l.slice(3).trim(); sonKayit = null; continue; }
+    const m = l.match(/^- \*\*(.+?)\*\*(?: \((?:`([^`]+)`|([^)]+))\))? — (.*)$/);
+    if (m && bolumAd.startsWith('Hook')) {
+      sonKayit = ekle({ id: 'hook:' + ehaSlug(m[1]), ad: m[1], katman: 'hook', aciklama: m[4].trim(),
+                        kaynak: `calisan-hook-skill.md:${i + 1}`, dosya: 'calisan-hook-skill.md' });
+      continue;
+    }
+    if (m && bolumAd.startsWith('Skiller — yerel')) {
+      const yol = m[2] || m[3] || '';
+      const kategori = yol.includes('/') ? yol.split('/')[0] : 'kök';
+      ekle({ id: 'skill:' + ehaSlug(m[1]), ad: m[1], katman: 'skill', kategori,
+             aciklama: m[4].trim(), kaynak: `calisan-hook-skill.md:${i + 1}`, dosya: 'calisan-hook-skill.md' });
+      continue;
+    }
+    if (m && bolumAd.startsWith('Skiller — plugin')) {
+      ekle({ id: 'pskill:' + ehaSlug(m[1]), ad: m[1], katman: 'pskill', kategori: m[2] || m[3] || '',
+             aciklama: m[4].trim(), kaynak: `calisan-hook-skill.md:${i + 1}`, dosya: 'calisan-hook-skill.md' });
+      continue;
+    }
+    const t = l.match(/^\s+_tetik:_ (.*)$/);
+    if (t && sonKayit) {
+      const nokta = (t[1].match(/^(\S+)/) || [])[1] || t[1];
+      const id = 'kanca:' + ehaSlug(nokta);
+      ekle({ id, ad: nokta, katman: 'kanca', aciklama: 'kanca noktası — ' + t[1].trim(),
+             kaynak: `calisan-hook-skill.md:${i + 1}`, dosya: 'calisan-hook-skill.md' });
+      sonKayit.tetik = id;
+    }
+  }
+
+  /* ---------- 4) calisan-plugin-uygulama.md ---------- */
+  const pu = fs.readFileSync(EHA_DOSYALAR.pluginler, 'utf8').split('\n');
+  let altBolum = '';
+  for (let i = 0; i < pu.length; i++) {
+    const l = pu[i];
+    if (l.startsWith('## ') || l.startsWith('### ')) { altBolum = l.replace(/^#+ /, '').trim(); continue; }
+    if (!l.startsWith('- ')) continue;
+    const parcalar = l.slice(2).split(/,\s*(?=\*\*)/);
+    for (const parca of parcalar) {
+      const m = parca.match(/^\*\*(.+?)\*\*(?: \(([^)]*)\))?((?: _\([^)]*\)_)?(?: — .*)?)$/);
+      if (!m) continue;
+      const ad = m[1], ek = (m[2] || '').trim();
+      let des = (m[3] || '').replace(/^ _\(([^)]*)\)_/, '').replace(/^ — /, '').trim();
+      const tur = ((m[3] || '').match(/_\(([^)]*)\)_/) || [])[1] || '';
+      if (altBolum.startsWith('Plugin')) {
+        ekle({ id: 'plugin:' + ehaSlug(ad), ad, katman: 'plugin', tur: tur || ek,
+               aciklama: des, kaynak: `calisan-plugin-uygulama.md:${i + 1}`, dosya: 'calisan-plugin-uygulama.md' });
+      } else {
+        const altKat = altBolum.split(' ')[0];
+        ekle({ id: 'uygulama:' + ehaSlug(ad), ad, katman: 'uygulama', altKat: ek || altKat,
+               aciklama: des || ek || 'araç', kaynak: `calisan-plugin-uygulama.md:${i + 1}`, dosya: 'calisan-plugin-uygulama.md' });
+      }
+    }
+  }
+
+  /* ---------- kenarlar: scriptlerin bağlantı satırları ---------- */
+  const timerIdleri = new Map(), servisIdleri = new Map(), skillKategori = new Map();
+  for (const d of dugumler.values()) {
+    if (d.katman === 'timer') timerIdleri.set(ehaSlug(d.ad), d.id);
+    if (d.katman === 'servis') servisIdleri.set(ehaSlug(d.ad), d.id);
+    if (d.katman === 'skill') {
+      if (!skillKategori.has(d.kategori)) skillKategori.set(d.kategori, []);
+      skillKategori.get(d.kategori).push(d.id);
+    }
+  }
+  const coz = (metin) => {
+    const m = metin.match(/^(skill|systemd|cron|proje|içe alan|config\.yaml|elle \/ tanım yok)\s*:?\s*(.*)$/);
+    if (!m) return [];
+    const tur = m[1], deger = (m[2] || '').trim();
+    if (tur === 'elle / tanım yok') return [];
+    if (tur === 'config.yaml') {
+      for (const d of dugumler.values())
+        if (d.katman === 'kimlik' && /config\.yaml$/.test(d.ad)) return [d.id];
+      return [];
+    }
+    if (tur === 'skill') {
+      const k = ehaSlug(deger);
+      if (dugumler.has('skill:' + k)) return ['skill:' + k];
+      if (skillKategori.has(deger)) return skillKategori.get(deger);
+      if (skillKategori.has(k)) return skillKategori.get(k);
+      return [];
+    }
+    if (tur === 'systemd') {
+      const temiz = ehaSlug(deger.replace(/\.(service|timer)$/, ''));
+      if (timerIdleri.has(temiz)) return [timerIdleri.get(temiz)];
+      if (servisIdleri.has(temiz)) return [servisIdleri.get(temiz)];
+      return [];
+    }
+    if (tur === 'cron') {
+      const hedef = ehaSlug(deger);
+      for (const d of dugumler.values())
+        if (d.katman === 'zamanlanmis' && (ehaSlug(d.ad) === hedef || hedef.startsWith(ehaSlug(d.ad)))) return [d.id];
+      return [];
+    }
+    if (tur === 'proje') {
+      /* dosya adı → proje: yeri `find ~/projeler -name ...` ile ölçüldü */
+      const esle = { 'server.js': 'theia-spring-web', 'server.py': 'theia-nabiz',
+                     'tartisma.py': 'ekip', 'harita3d.html': 'theia-spring-web' };
+      if (esle[deger.toLowerCase()]) return ['proje:' + ehaSlug(esle[deger.toLowerCase()])];
+      const k = ehaSlug(deger.replace(/\.(py|js|html|json)$/, ''));
+      if (dugumler.has('proje:' + k)) return ['proje:' + k];
+      for (const d of dugumler.values()) if (d.katman === 'proje' && k.startsWith(ehaSlug(d.ad))) return [d.id];
+      const yeni = ekle({ id: 'proje:' + k, ad: deger, katman: 'proje', aciklama: 'dosya (proje listesinde yok)',
+                          kaynak: 'calisan-scriptler.md', dosya: 'calisan-scriptler.md' });
+      return [yeni.id];
+    }
+    if (tur === 'içe alan') {
+      const k = ehaSlug(deger);
+      if (dugumler.has('script:' + k)) return ['script:' + k];
+      return [];
+    }
+    return [];
+  };
+
+  for (const d of dugumler.values()) {
+    if (d.katman !== 'script') continue;
+    for (const b of d.baglantilar || []) {
+      for (const hedef of coz(b)) {
+        if (!dugumler.has(hedef)) continue;
+        const hedefKatman = dugumler.get(hedef).katman;
+        const etiket = hedefKatman === 'proje' ? 'ait'
+          : hedefKatman === 'skill' ? 'kullanır'
+          : b.startsWith('içe alan') ? 'içe alır'
+          : hedefKatman === 'zamanlanmis' ? 'zamanlar'
+          : 'servis eder';
+        bagla(d.id, hedef, etiket);
+      }
+    }
+  }
+  /* hook → kanca noktası */
+  for (const d of dugumler.values()) if (d.katman === 'hook' && d.tetik) bagla(d.id, d.tetik, 'tetikler');
+
+  /* cron → script: seyir-defteri.py ↔ Seyir Defteri (dosyada adla geçiyor) */
+  // ek: port açıklamasındaki düğüm adı eşleşmeleri ("dinler")
+  const adDizin = [];
+  for (const d of dugumler.values()) {
+    if (['servis', 'timer', 'uygulama', 'proje', 'script'].includes(d.katman)) {
+      adDizin.push({ id: d.id, k: ehaSade(d.ad), ad: d.ad });
+      if (d.takmaAd) adDizin.push({ id: d.id, k: ehaSade(d.takmaAd), ad: d.takmaAd });
+    }
+  }
+  for (const d of dugumler.values()) {
+    if (d.katman !== 'port') continue;
+    const ac = ehaSade(d.aciklama);
+    for (const h of adDizin) {
+      if (h.k.length >= 5 && ac.includes(h.k)) bagla(h.id, d.id, 'dinler');
+    }
+  }
+  /* aynı adlı timer + servis (ör. theia-zamanlayici) */
+  for (const d of dugumler.values()) {
+    if (d.katman === 'timer' && servisIdleri.has(ehaSlug(d.ad))) bagla(d.id, servisIdleri.get(ehaSlug(d.ad)), 'tetikler');
+  }
+
+  const liste = [...dugumler.values()].map(d => ({ ...d, baglantilar: undefined, tetik: undefined }));
+  return { dugumler: liste, kenarlar, zaman: new Date().toISOString() };
+}
+
+
+/* ---- /api/ekosistem-harita — düğüm+kenar (4 md dosyasından) + canlı durum ---- */
+let _ehaSon = { imza: '', dugumler: [], kenarlar: [], ozet: '', hata: null };
+function ehaStatik() {
+  let imza = 'yok';
+  try {
+    imza = Object.values(EHA_DOSYALAR).map(f => { const s = fs.statSync(f); return f + ':' + s.mtimeMs + ':' + s.size; }).join('|');
+  } catch (e) { return { ..._ehaSon, hata: 'kaynak dosya okunamadı: ' + (e.message || e) }; }
+  if (imza === _ehaSon.imza && _ehaSon.dugumler.length) return _ehaSon;
+  try {
+    const v = ehaAyristir();
+    const ozet = crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex').slice(0, 12);
+    _ehaSon = { imza, dugumler: v.dugumler, kenarlar: v.kenarlar, ozet, hata: null };
+  } catch (e) {
+    _ehaSon = { ..._ehaSon, imza, hata: 'ayrıştırma hatası: ' + (e.message || e) };
+  }
+  return _ehaSon;
+}
+
+let _ehaCanli = { t: 0, veri: null };
+async function ehaCanliOku() {
+  const simdi = Date.now();
+  if (_ehaCanli.veri && simdi - _ehaCanli.t < 2500) return _ehaCanli.veri;
+  const sistemd = {}; const portlar = {}; const hatalar = [];
+  try {
+    const { stdout } = await execFileP('systemctl', ['--user', 'list-units', '--all', '--type=service,timer',
+      '--no-legend', '--plain', '--no-pager'], { timeout: 6000, maxBuffer: 4 * 1024 * 1024 });
+    for (const l of stdout.split('\n')) {
+      const p = l.trim().split(/\s+/);
+      if (p.length >= 4) sistemd[p[0]] = { aktif: p[2], alt: p[3] };
+    }
+  } catch (e) { hatalar.push('systemctl: ' + (e.message || e)); }
+  try {
+    const { stdout } = await execFileP('ss', ['-ltnH'], { timeout: 4000 });
+    for (const l of stdout.split('\n')) {
+      const p = l.trim().split(/\s+/);
+      const m = p.length >= 4 ? p[3].match(/:(\d+)$/) : null;
+      if (m) portlar[m[1]] = true;
+    }
+  } catch (e) { hatalar.push('ss: ' + (e.message || e)); }
+  const veri = { zaman: new Date().toISOString(), sistemd, portlar, hata: hatalar.length ? hatalar.join(' · ') : null };
+  _ehaCanli = { t: simdi, veri };
+  return veri;
+}
+
+app.get('/api/ekosistem-harita', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const s = ehaStatik();
+  const canli = await ehaCanliOku();
+  if (req.query.ozet && req.query.ozet === s.ozet && s.dugumler.length) {
+    return res.json({ ozet: s.ozet, degismedi: true, canli, hata: s.hata });
+  }
+  return res.json({ ozet: s.ozet, dugumler: s.dugumler, kenarlar: s.kenarlar, canli, hata: s.hata });
 });
 
 /* /api/ekosistem — ekosistem haritası için CANLI veri.
