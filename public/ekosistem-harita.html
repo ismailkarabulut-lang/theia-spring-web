@@ -30,7 +30,7 @@
     position: fixed; inset: 0 0 auto 0; z-index: 20;
     background: var(--cam); backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--cizgi);
-    display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
+    display: grid; grid-template-columns: auto 1fr auto auto; gap: 14px; align-items: center;
     padding: 10px 16px 8px;
   }
   .marka { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
@@ -180,6 +180,29 @@
   #gosterge .n.kapali { background: #4a5764; }
   #bosDurum { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 15;
               color: var(--soluk); font-size: 13px; }
+  /* ---------- çekirdek + halka kipi ---------- */
+  #kipSec { display: flex; border: 1px solid var(--cizgi); border-radius: 9px; overflow: hidden; background: rgba(8,13,18,.8); }
+  #kipSec button { all: unset; padding: 5px 10px; font: 10.5px var(--mono); letter-spacing: .06em; color: var(--soluk); cursor: pointer; white-space: nowrap; }
+  #kipSec button:hover { color: #fff; }
+  #kipSec button.acik { background: rgba(255,180,84,.16); color: #ffe0b0; }
+  .h-yay { stroke-width: .9; }
+  .h-nokta { stroke: #0a0f14; stroke-width: .8; cursor: pointer; }
+  .h-nokta.eslesme { stroke: var(--amber); stroke-width: 1.6; }
+  #halkaKok.arama-var .h-nokta:not(.eslesme) { opacity: .18; }
+  #halkaKok.arama-var .h-yAd:not(.eslesme) { opacity: .25; }
+  .h-yAd { font-size: 9px; fill: #b9c6d3; pointer-events: none; transition: opacity .15s; }
+  .h-yAd.eslesme { fill: #ffd79a; }
+  #halkaKok.uzak .h-yAd { opacity: 0; }
+  .h-katAd { font: 600 10px var(--mono); letter-spacing: .14em; pointer-events: none; }
+  .h-hubAd { font: 600 11px system-ui; fill: #f4f8fc; pointer-events: none; }
+  .h-hubSay { font: 10px var(--mono); fill: #8fa3b8; pointer-events: none; }
+  .h-hub { cursor: pointer; }
+  .h-isik { fill: none; stroke: #e879a6; stroke-width: .7; stroke-opacity: .22; pointer-events: none; }
+  .h-serit { stroke: none; pointer-events: none; }
+  .h-ic { fill: none; stroke-width: .8; stroke-opacity: .4; pointer-events: none; }
+  .h-halo { fill: none; stroke-width: 1; pointer-events: none; }
+  .h-halo.acik { stroke: #68d391; stroke-opacity: .5; }
+  .h-halo.hata { stroke: #ff7b7b; stroke-opacity: .65; }
   @keyframes nefes { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
   @keyframes akis { to { stroke-dashoffset: -24; } }
 </style>
@@ -193,12 +216,21 @@
     <input id="ara" placeholder="Ara — ad, açıklama, katman…" autocomplete="off" spellcheck="false">
     <span id="araSayac"></span>
   </div>
+  <div id="kipSec">
+    <button data-kip="katman" title="Katman kolonları">KATMAN</button>
+    <button data-kip="halka" title="Çekirdek + halka">ÇEKİRDEK</button>
+  </div>
   <div class="sagUst" id="sagUst"><span class="canli"><i></i><span id="saat">—</span></span></div>
 </header>
 
 <div id="cipler"></div>
 
 <svg id="sahne" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="glowP"><stop offset="0%" stop-color="#e879a6" stop-opacity=".55"/><stop offset="100%" stop-color="#e879a6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowG"><stop offset="0%" stop-color="#e879a6" stop-opacity=".2"/><stop offset="100%" stop-color="#e879a6" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g id="halkaKok" style="display:none"></g>
   <g id="kok">
     <g id="bantlar"></g>
     <g id="kenarlar"></g>
@@ -263,6 +295,8 @@
     dugumler: [], kenarlar: [], canli: null, ozet: null,
     gizli: new Set(JSON.parse(localStorage.getItem('eko-gizli') || '[]')),
     secili: null, arama: '', k: 1, tx: 0, ty: 0, konum: {},
+    kip: (localStorage.getItem('eko-kip') === 'halka' ? 'halka' : 'katman'),
+    hk: { k: 1, tx: 0, ty: 0 },
   };
   const M = { H: 28, DY: 6, KOL_MAX: 1340, BANT_BASLIK: 40, BANT_PAY: 14, BANT_ARA: 30, UST_BOSLUK: 120, UST: 24 };
 
@@ -442,15 +476,24 @@
     kart.querySelectorAll('[data-git]').forEach(b => b.onclick = () => {
       const hedef = dugum(b.dataset.git);
       kartAc(b.dataset.git);
-      if (hedef._x > -9999) merkezle(hedef);
+      merkezle(hedef);
     });
   }
   function kartKapat() {
     durum.secili = null; kart.classList.remove('acik'); boya();
     kenarlarG.querySelectorAll('.kenar-etiket').forEach(t => t.classList.add('gizli'));
   }
+  const gor = () => (durum.kip === 'halka' ? durum.hk : durum);
+
   function merkezle(d) {
     const vw = innerWidth, vh = innerHeight;
+    if (durum.kip === 'halka') {
+      if (d._hx == null) return;
+      durum.hk.tx = vw / 2 - d._hx * durum.hk.k - (durum.secili ? 190 : 0);
+      durum.hk.ty = 96 + (vh - 96) / 2 - d._hy * durum.hk.k;
+      uygula(); return;
+    }
+    if (!(d._x > -9999)) return;
     durum.tx = vw / 2 - (d._x + d._w / 2) * durum.k - (durum.secili ? 190 : 0);
     durum.ty = vh / 2 - (d._y + d._h / 2) * durum.k;
     uygula();
@@ -458,19 +501,35 @@
 
   /* ---------- görünüm (zoom/pan) ---------- */
   function uygula() {
-    kok.setAttribute('transform', `translate(${durum.tx},${durum.ty}) scale(${durum.k})`);
-    kok.classList.toggle('uzak', durum.k < 0.62);
-    kok.classList.toggle('orta', durum.k >= 0.62 && durum.k < 0.92);
-    kok.classList.toggle('yakin', durum.k >= 0.92);
+    const g = gor();
+    if (durum.kip === 'halka') {
+      kok.style.display = 'none'; halkaKok.style.display = '';
+      halkaKok.setAttribute('transform', `translate(${g.tx},${g.ty}) scale(${g.k})`);
+      halkaKok.classList.toggle('uzak', g.k < 0.55);
+      halkaKok.classList.toggle('orta', g.k >= 0.55);
+      return;
+    }
+    kok.style.display = ''; halkaKok.style.display = 'none';
+    kok.setAttribute('transform', `translate(${g.tx},${g.ty}) scale(${g.k})`);
+    kok.classList.toggle('uzak', g.k < 0.62);
+    kok.classList.toggle('orta', g.k >= 0.62 && g.k < 0.92);
+    kok.classList.toggle('yakin', g.k >= 0.92);
     /* bant başlığı ekranda ~12px kalsın: zoom ile ters ölçekle */
-    const boy = Math.min(46, 12.5 / Math.max(0.18, durum.k));
+    const boy = Math.min(46, 12.5 / Math.max(0.18, g.k));
     bantlar.querySelectorAll('.bantAd').forEach(t => t.setAttribute('font-size', boy.toFixed(1)));
     bantlar.querySelectorAll('.sayi').forEach(t => t.setAttribute('font-size', (boy * 0.8).toFixed(1)));
   }
   function sigdir() {
-    const a = durum.alan; if (!a) return;
     const vw = innerWidth, vh = innerHeight - 96;
-    const k = Math.min(vw / a.w, (vh) / (a.h - M.UST_BOSLUK + 20), 1.15);
+    if (durum.kip === 'halka') {
+      const k = Math.min(vw, vh) / (2 * HK.DOL);
+      durum.hk.k = Math.max(0.2, Math.min(1.4, k));
+      durum.hk.tx = vw / 2;
+      durum.hk.ty = 96 + vh / 2;
+      uygula(); return;
+    }
+    const a = durum.alan; if (!a) return;
+    const k = Math.min(vw / a.w, vh / (a.h - M.UST_BOSLUK + 20), 1.15);
     durum.k = Math.max(0.2, k);
     durum.tx = (vw - a.w * durum.k) / 2;
     durum.ty = 96 + Math.max(0, (vh - (a.h - M.UST_BOSLUK) * durum.k) / 2) - M.UST_BOSLUK * durum.k;
@@ -478,32 +537,237 @@
   }
   svg.addEventListener('wheel', (ev) => {
     ev.preventDefault();
+    const g = gor();
     const r = svg.getBoundingClientRect();
     const mx = ev.clientX - r.left, my = ev.clientY - r.top;
-    const once = durum.k;
+    const once = g.k;
     const yeni = Math.min(2.6, Math.max(0.18, once * Math.exp(-ev.deltaY * 0.0014)));
-    durum.tx = mx - (mx - durum.tx) * (yeni / once);
-    durum.ty = my - (my - durum.ty) * (yeni / once);
-    durum.k = yeni;
+    g.tx = mx - (mx - g.tx) * (yeni / once);
+    g.ty = my - (my - g.ty) * (yeni / once);
+    g.k = yeni;
     uygula();
   }, { passive: false });
 
   let suruk = null;
   svg.addEventListener('pointerdown', (ev) => {
-    if (ev.target.closest('.dugum')) return;
-    suruk = { x: ev.clientX, y: ev.clientY, tx: durum.tx, ty: durum.ty };
+    if (ev.target.closest('.dugum') || ev.target.closest('#halkaKok [data-id]')) return;
+    const g = gor();
+    suruk = { x: ev.clientX, y: ev.clientY, tx: g.tx, ty: g.ty };
     svg.classList.add('basili');
     svg.setPointerCapture(ev.pointerId);
   });
   svg.addEventListener('pointermove', (ev) => {
     if (!suruk) return;
-    durum.tx = suruk.tx + (ev.clientX - suruk.x);
-    durum.ty = suruk.ty + (ev.clientY - suruk.y);
+    const g = gor();
+    g.tx = suruk.tx + (ev.clientX - suruk.x);
+    g.ty = suruk.ty + (ev.clientY - suruk.y);
     uygula();
   });
   const surukBit = () => { suruk = null; svg.classList.remove('basili'); };
   svg.addEventListener('pointerup', surukBit);
   svg.addEventListener('pointercancel', surukBit);
+
+  /* ---------- ipucu (iki kipte ortak) ---------- */
+  function ipucuYaz(d, ev) {
+    const cd = canliDurumu(d);
+    const kat = KATMAN.find(k => k.k === d.katman);
+    ipucu.innerHTML = `<b>${esc(d.ad)}</b><small>${esc(kat ? kat.ad : d.katman)}${cd ? ' · ' + esc(cd.yazi) : ''} · ${esc(d.kaynak || '')}</small>${esc(kisalt(d.aciklama || '', 130))}`;
+    ipucu.style.left = Math.min(innerWidth - 330, ev.clientX + 14) + 'px';
+    ipucu.style.top = Math.min(innerHeight - 90, ev.clientY + 14) + 'px';
+    ipucu.classList.add('acik');
+  }
+
+  /* ---------- çekirdek + halka kipi: çizim ---------- */
+  const halkaKok = $('#halkaKok');
+  const HK = { R1: 206, R2: 336, R2B: 360, DOL: 430 };
+
+  function halkaGeo() {
+    const D = new Map(durum.dugumler.map(d => [d.id, d]));
+    const derece = {};
+    for (const e of durum.kenarlar) { derece[e.k] = (derece[e.k] || 0) + 1; derece[e.h] = (derece[e.h] || 0) + 1; }
+    const hubIdler = durum.dugumler.filter(d => (derece[d.id] || 0) >= 8).map(d => d.id).sort((a, b) => derece[b] - derece[a]);
+    const hubSet = new Set(hubIdler);
+    const scriptlar = durum.dugumler.filter(d => d.katman === 'script');
+    const halka = durum.dugumler.filter(d => d.katman !== 'script' && !hubSet.has(d.id));
+    const kGruplar = {};
+    for (const d of halka) (kGruplar[d.katman] = kGruplar[d.katman] || []).push(d);
+    const aktifKat = KATMAN.map(k => k.k).filter(k => kGruplar[k] && kGruplar[k].length);
+    const agirlik = aktifKat.map(k => kGruplar[k].length + 2);
+    const toplamW = agirlik.reduce((a, b) => a + b, 0), BOSLUK = 0.02;
+    const kullan = (Math.PI * 2 - BOSLUK * aktifKat.length) / toplamW;
+    let a = -Math.PI / 2; const AC = {};
+    aktifKat.forEach((k, i) => { const span = agirlik[i] * kullan; AC[k] = { a0: a, a1: a + span, orta: a + span / 2, span }; a += span + BOSLUK; });
+    /* script → hedef katman (hub'lar hariç; halka akorları için) */
+    const hdef = {};
+    for (const e of durum.kenarlar) {
+      if (hubSet.has(e.k) || hubSet.has(e.h)) continue;
+      const kd = D.get(e.k).katman, hd = D.get(e.h).katman;
+      if (kd === 'script' && AC[hd]) (hdef[e.k] = hdef[e.k] || new Set()).add(hd);
+      if (hd === 'script' && AC[kd]) (hdef[e.h] = hdef[e.h] || new Set()).add(kd);
+    }
+    const katNo = k => { const i = KATMAN.findIndex(x => x.k === k); return i < 0 ? 99 : i; };
+    const ana = id => { const t = hdef[id]; return t ? Math.min(...[...t].map(katNo)) : 99; };
+    const sSirali = [...scriptlar].sort((x, y) => ana(x.id) - ana(y.id) || x.ad.localeCompare(y.ad, 'tr'));
+    const A1 = {}; sSirali.forEach((d, i) => { A1[d.id] = -Math.PI / 2 + (i + 0.5) / sSirali.length * Math.PI * 2; });
+    return { D, derece, hubIdler, hubSet, kGruplar, aktifKat, AC, sSirali, A1 };
+  }
+
+  function halkaCiz() {
+    if (!durum.dugumler.length) { halkaKok.innerHTML = ''; return; }
+    const G = halkaGeo();
+    const { D, derece, hubIdler, hubSet, kGruplar, aktifKat, AC, sSirali, A1 } = G;
+    const gizli = durum.gizli, q = durum.arama;
+    const P = (ang, r) => [Math.cos(ang) * r, Math.sin(ang) * r];
+    const f = n => n.toFixed(1), ip = pp => `${f(pp[0])},${f(pp[1])}`;
+    const es = d => !q || tr(d.ad).includes(q) || tr(d.aciklama).includes(q) || tr(d.katman).includes(q);
+    const renk = k => (KATMAN.find(x => x.k === k) || { renk: '#8fa3b8' }).renk;
+    const etk = d => (q && es(d) ? ' eslesme' : '');
+    let s = '';
+
+    /* halka yayları + düğüm noktaları */
+    for (const k of aktifKat) {
+      if (gizli.has(k)) continue;
+      const A = AC[k], ns = kGruplar[k], rk = renk(k);
+      const p1 = P(A.a0, HK.R2), p2 = P(A.a1, HK.R2), p3 = P(A.a1, HK.R2B), p4 = P(A.a0, HK.R2B);
+      s += `<path class="h-yay" d="M${ip(p1)} A${HK.R2},${HK.R2} 0 ${A.span > Math.PI ? 1 : 0} 1 ${ip(p2)} L${ip(p3)} A${HK.R2B},${HK.R2B} 0 ${A.span > Math.PI ? 1 : 0} 0 ${ip(p4)} Z" fill="${rk}" fill-opacity=".13" stroke="${rk}" stroke-opacity=".45" stroke-width=".9"/>`;
+      const sirali = [...ns].sort((x, y) => (derece[y.id] || 0) - (derece[x.id] || 0));
+      sirali.forEach((d, i) => {
+        const ang = A.a0 + (i + 0.5) / sirali.length * A.span, [x, y] = P(ang, HK.R2 + 12);
+        const bagli = !!derece[d.id], cd = canliDurumu(d);
+        d._hx = x; d._hy = y; d._ha = ang;
+        const r0 = bagli ? 2.9 : 1.5;
+        s += `<circle class="h-nokta ${bagli ? 'bagli' : 'izole'}${etk(d)}" data-id="${esc(d.id)}" cx="${f(x)}" cy="${f(y)}" r="${r0}" fill="${rk}"${bagli ? '' : ' opacity="0.32"'}/>`;
+        if (cd && cd.sinif === 'acik') s += `<circle class="h-halo acik" cx="${f(x)}" cy="${f(y)}" r="${r0 + 2.6}"/>`;
+        else if (cd && cd.sinif === 'hata') s += `<circle class="h-halo hata" cx="${f(x)}" cy="${f(y)}" r="${r0 + 2.6}"/>`;
+      });
+      const [lx, ly] = P(A.orta, HK.R2B + 20);
+      let dd = A.orta * 180 / Math.PI; const ters = dd > 90 && dd < 270;
+      const adK = (KATMAN.find(x => x.k === k) || { ad: k }).ad;
+      s += `<text class="h-katAd" x="${f(lx)}" y="${f(ly)}" fill="${rk}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${f(ters ? dd + 180 : dd)} ${f(lx)} ${f(ly)})">${esc(adK)} ${ns.length}</text>`;
+    }
+
+    /* script yörüngesi */
+    if (!gizli.has('script')) {
+      const rkS = renk('script');
+      for (const d of sSirali) {
+        const a1 = A1[d.id], [x, y] = P(a1, HK.R1);
+        const bagli = !!derece[d.id], cd = canliDurumu(d);
+        d._hx = x; d._hy = y; d._ha = a1;
+        const r0 = bagli ? 3.4 : 2;
+        s += `<circle class="h-nokta ${bagli ? 'bagli' : 'izole'}${etk(d)}" data-id="${esc(d.id)}" cx="${f(x)}" cy="${f(y)}" r="${r0}" fill="${rkS}"${bagli ? '' : ' opacity="0.4"'}/>`;
+        if (cd && cd.sinif === 'acik') s += `<circle class="h-halo acik" cx="${f(x)}" cy="${f(y)}" r="${r0 + 2.6}"/>`;
+        const [lx, ly] = P(a1, HK.R1 + 9);
+        let dd = a1 * 180 / Math.PI; const ters = dd > 90 && dd < 270;
+        s += `<text class="h-yAd${etk(d)}" x="${f(lx)}" y="${f(ly)}" text-anchor="${ters ? 'end' : 'start'}" dominant-baseline="middle" transform="rotate(${f(ters ? dd + 180 : dd)} ${f(lx)} ${f(ly)})">${esc(d.ad.replace(/\.(py|sh)$/, ''))}</text>`;
+      }
+    }
+
+    /* iç akorlar: script→script (içe alır) + halka içi (hook→kanca, proje→port, servis→port) */
+    for (const e of durum.kenarlar) {
+      const a = D.get(e.k), b = D.get(e.h);
+      if (!a || !b || hubSet.has(e.k) || hubSet.has(e.h)) continue;
+      const ikisiS = a.katman === 'script' && b.katman === 'script';
+      const ikisiH = a.katman !== 'script' && b.katman !== 'script';
+      if (!ikisiS && !ikisiH) continue;
+      if (gizli.has(a.katman) || gizli.has(b.katman)) continue;
+      if (a._ha == null || b._ha == null) continue;
+      const ak = a._ha, ah = b._ha;
+      const r0 = ikisiS ? HK.R1 : HK.R2, rm = r0 - (ikisiS ? 46 : 58);
+      s += `<path class="h-ic" d="M${ip(P(ak, r0))} Q${ip(P((ak + ah) / 2, rm))} ${ip(P(ah, r0))}" stroke="${ikisiS ? renk('script') : (ILISKI[e.tur] || '#8fa3b8')}"/>`;
+    }
+
+    /* hub ışınları (script → hub, "kullanır") */
+    const hublar = hubIdler.filter(() => !gizli.has('skill'));
+    const konum = {}; hublar.forEach((id, i) => { konum[id] = [i === 0 ? -78 : 78, 0]; });
+    if (hublar.length && !gizli.has('script')) {
+      for (const e of durum.kenarlar) {
+        const h = hubSet.has(e.k) ? e.k : (hubSet.has(e.h) ? e.h : null);
+        const sc = hubSet.has(e.k) ? e.h : (hubSet.has(e.h) ? e.k : null);
+        if (!h || !sc || A1[sc] == null || !konum[h]) continue;
+        const [hx0, hy0] = konum[h], [sx, sy] = P(A1[sc], HK.R1 - 4);
+        const ang = Math.atan2(sy - hy0, sx - hx0);
+        const hx = hx0 + Math.cos(ang) * 26, hy = hy0 + Math.sin(ang) * 26;
+        const mx = (hx + sx) / 2 * .82, my = (hy + sy) / 2 * .82;
+        s += `<path class="h-isik" d="M${f(hx)},${f(hy)} Q${f(mx)},${f(my)} ${f(sx)},${f(sy)}"/>`;
+      }
+    }
+
+    /* şeritler: script yörüngesi → halka katmanı (bitişik koşular) */
+    if (!gizli.has('script')) {
+      const hedefKaynak = {};
+      for (const e of durum.kenarlar) {
+        if (hubSet.has(e.k) || hubSet.has(e.h)) continue;
+        const kd = D.get(e.k).katman, hd = D.get(e.h).katman;
+        if (kd === 'script' && AC[hd] && !gizli.has(hd)) (hedefKaynak[hd] = hedefKaynak[hd] || new Set()).add(e.k);
+        if (hd === 'script' && AC[kd] && !gizli.has(kd)) (hedefKaynak[kd] = hedefKaynak[kd] || new Set()).add(e.h);
+      }
+      const N = sSirali.length, ADIM = Math.PI * 2 / N;
+      const siraIdx = new Map(sSirali.map((d, i) => [d.id, i]));
+      for (const [kat, kume] of Object.entries(hedefKaynak)) {
+        const A = AC[kat], rk = renk(kat);
+        const idxs = [...kume].map(id => siraIdx.get(id)).filter(i => i != null).sort((x, y) => x - y);
+        if (!idxs.length) continue;
+        let kosular = [], bas = 0;
+        for (let i = 1; i < idxs.length; i++) { if (idxs[i] - idxs[i - 1] > 1) { kosular.push(idxs.slice(bas, i)); bas = i; } }
+        kosular.push(idxs.slice(bas));
+        if (kosular.length > 1 && kosular[0][0] === 0 && kosular[kosular.length - 1][kosular[kosular.length - 1].length - 1] === N - 1) {
+          const son = kosular.pop(); kosular[0] = son.concat(kosular[0]);
+        }
+        kosular.forEach((kos, k) => {
+          const s0 = -Math.PI / 2 + (kos[0] - 0.28) * ADIM, s1 = -Math.PI / 2 + (kos[kos.length - 1] + 1 + 0.28) * ADIM;
+          const w = Math.min(A.span * 0.85, 0.028 + 0.013 * kos.length);
+          const bMerkez = A.a0 + A.span * ((k + 0.5) / kosular.length);
+          const b0 = bMerkez - w / 2, b1 = bMerkez + w / 2, rm = (HK.R1 + HK.R2) / 2;
+          const dy = `M${ip(P(s0, HK.R1))} A${HK.R1},${HK.R1} 0 ${(s1 - s0) > Math.PI ? 1 : 0} 1 ${ip(P(s1, HK.R1))} C${ip(P(s1, rm))} ${ip(P(b1, rm))} ${ip(P(b1, HK.R2))} A${HK.R2},${HK.R2} 0 0 1 ${ip(P(b0, HK.R2))} C${ip(P(b0, rm))} ${ip(P(s0, rm))} ${ip(P(s0, HK.R1))} Z`;
+          s += `<path class="h-serit" d="${dy}" fill="${rk}" fill-opacity="${(0.13 + 0.008 * kos.length).toFixed(3)}"/>`;
+        });
+      }
+    }
+
+    /* hub'lar */
+    if (!gizli.has('skill')) {
+      hubIdler.forEach((id, ix) => {
+        const d = D.get(id); if (!d || !derece[id]) return;
+        const x = ix === 0 ? -78 : 78, y = 0;
+        d._hx = x; d._hy = y;
+        s += `<circle cx="${x}" cy="${y}" r="74" fill="url(#glowG)" pointer-events="none"/>`;
+        s += `<circle class="h-hub" data-id="${esc(id)}" cx="${x}" cy="${y}" r="23" fill="url(#glowP)" stroke="#e879a6" stroke-opacity=".85" stroke-width="1.2"/>`;
+        let satirlar = [d.ad];
+        const tire = d.ad.indexOf('-');
+        if (d.ad.length > 11 && tire > 0) satirlar = [d.ad.slice(0, tire + 1), d.ad.slice(tire + 1)];
+        satirlar.forEach((t, i) => { s += `<text class="h-hubAd" x="${x}" y="${y + 40 + i * 12}" text-anchor="middle">${esc(t)}</text>`; });
+        s += `<text class="h-hubSay" x="${x}" y="${y + 40 + satirlar.length * 12 + 3}" text-anchor="middle">${derece[id]} bağ</text>`;
+      });
+    }
+
+    halkaKok.innerHTML = s;
+    halkaKok.classList.toggle('arama-var', !!q);
+  }
+
+  /* halka kipi tıklama + ipucu */
+  halkaKok.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-id]');
+    if (!el || !el.dataset.id) return;
+    if (durum.secili === el.dataset.id) kartKapat(); else kartAc(el.dataset.id);
+  });
+  halkaKok.addEventListener('mousemove', (ev) => {
+    const el = ev.target.closest('[data-id]');
+    if (!el || !el.dataset.id) { ipucu.classList.remove('acik'); return; }
+    const d = dugum(el.dataset.id); if (!d) return;
+    ipucuYaz(d, ev);
+  });
+  halkaKok.addEventListener('mouseleave', () => ipucu.classList.remove('acik'));
+
+  function kipAyarla(k, sifirla) {
+    durum.kip = (k === 'halka') ? 'halka' : 'katman';
+    localStorage.setItem('eko-kip', durum.kip);
+    document.querySelectorAll('#kipSec button').forEach(b => b.classList.toggle('acik', b.dataset.kip === durum.kip));
+    if (durum.kip === 'halka' && !halkaKok.innerHTML) halkaCiz();
+    if (!sifirla) sigdir();
+    uygula();
+    if (durum.secili) kartAc(durum.secili);
+  }
+  document.querySelectorAll('#kipSec button').forEach(b => { b.onclick = () => kipAyarla(b.dataset.kip); });
 
   /* ---------- düğüm tıklama + ipucu ---------- */
   dugumlerG.addEventListener('click', (ev) => {
@@ -515,12 +779,7 @@
     const g = ev.target.closest('.dugum');
     if (!g) { ipucu.classList.remove('acik'); return; }
     const d = dugum(g.dataset.id); if (!d) return;
-    const cd = canliDurumu(d);
-    const kat = KATMAN.find(k => k.k === d.katman);
-    ipucu.innerHTML = `<b>${esc(d.ad)}</b><small>${esc(kat ? kat.ad : d.katman)}${cd ? ' · ' + esc(cd.yazi) : ''} · ${esc(d.kaynak || '')}</small>${esc(kisalt(d.aciklama || '', 130))}`;
-    ipucu.style.left = Math.min(innerWidth - 330, ev.clientX + 14) + 'px';
-    ipucu.style.top = Math.min(innerHeight - 90, ev.clientY + 14) + 'px';
-    ipucu.classList.add('acik');
+    ipucuYaz(d, ev);
   });
   dugumlerG.addEventListener('mouseleave', () => ipucu.classList.remove('acik'));
 
@@ -537,6 +796,7 @@
     });
     kok.classList.toggle('arama-var', !!q);
     $('#araSayac').textContent = q ? `${n} / ${durum.dugumler.length}` : '';
+    if (durum.kip === 'halka') halkaCiz(); else if (halkaKok.innerHTML) { /* gizli kipte biriktirme: sonra çizilir */ }
   }
   ara.addEventListener('input', araUygula);
   ara.addEventListener('keydown', (ev) => {
@@ -562,7 +822,7 @@
         if (durum.gizli.has(kat.k)) durum.gizli.delete(kat.k); else durum.gizli.add(kat.k);
         localStorage.setItem('eko-gizli', JSON.stringify([...durum.gizli]));
         b.classList.toggle('kapali');
-        duzenle(); ciz(); sigdir();
+        duzenle(); ciz(); halkaCiz(); sigdir();
       };
       kap.appendChild(b);
     }
@@ -582,8 +842,8 @@
     durum.ozet = v.ozet || null;
     ustYaz(v);
     if (!durum.dugumler.length) { $('#bosDurum').style.display = 'flex'; return; }
-    cipleriCiz(); duzenle(); ciz();
-    if (ilk) sigdir(); else uygula();
+    cipleriCiz(); duzenle(); ciz(); halkaCiz();
+    if (ilk) { sigdir(); } else uygula();
     if (durum.secili) kartAc(durum.secili);
     $('#bosDurum').style.display = 'none';
   }
@@ -596,7 +856,7 @@
       if (v.degismedi) {
         durum.canli = v.canli;
         ustYaz(v);
-        ciz();                                   /* yalnız canlı durum tazelenir; zoom/pan korunur */
+        ciz(); halkaCiz();                       /* yalnız canlı durum tazelenir; zoom/pan korunur */
         if (durum.secili) kartAc(durum.secili);
       } else {
         veriAl(v);
@@ -607,19 +867,20 @@
   }
 
   /* ---------- denetimler ---------- */
-  $('#zArt').onclick = () => { durum.k = Math.min(2.6, durum.k * 1.25); uygula(); };
-  $('#zEks').onclick = () => { durum.k = Math.max(0.18, durum.k / 1.25); uygula(); };
+  $('#zArt').onclick = () => { const g = gor(); g.k = Math.min(2.6, g.k * 1.25); uygula(); };
+  $('#zEks').onclick = () => { const g = gor(); g.k = Math.max(0.18, g.k / 1.25); uygula(); };
   $('#zSig').onclick = sigdir;
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
       if (kart.classList.contains('acik')) kartKapat();
       else if (ara.value) { ara.value = ''; araUygula(); }
-      else if (durum.gizli.size) { durum.gizli.clear(); localStorage.setItem('eko-gizli', '[]'); cipleriCiz(); duzenle(); ciz(); sigdir(); }
+      else if (durum.gizli.size) { durum.gizli.clear(); localStorage.setItem('eko-gizli', '[]'); cipleriCiz(); duzenle(); ciz(); halkaCiz(); sigdir(); }
     }
     if (ev.key === '/' && document.activeElement !== ara) { ev.preventDefault(); ara.focus(); }
   });
   addEventListener('resize', () => { if (durum.alan) uygula(); });
 
+  kipAyarla(durum.kip, true);
   veriCek();
   setInterval(veriCek, 8000);
 })();
