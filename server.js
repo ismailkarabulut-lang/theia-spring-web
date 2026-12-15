@@ -803,51 +803,35 @@ app.get(['/sahne', '/sahne.html'], sahneden('sahne.html'));
 app.get('/sahne-veri.json', sahneden('sahne-veri.json'));
 app.get('/sahne-bag.json', sahneden('sahne-bag.json'));
 
-/* ═══ /bag/:kimlik — kümenin GERÇEK bellek metinleri (Hindsight Postgres) ═══════════
-   sahne.html kart açılışında buradan okur. Kimlik → sahne-bag.json'daki UUID listesi →
-   memory_units.content. Bulunamazsa 404; ekran bozulmaz, "içerik okunamadı" yazar. */
-const BAG_YOL = path.join(SAHNE_KOK, 'sahne-bag.json');
-const PG_PSQL = path.join(process.env.HOME || '/home/ismail', '.pg0/installation/18.1.0/bin/psql');
-const PG_ORNEK = path.join(process.env.HOME || '/home/ismail', '.pg0/instances/hindsight-embed-hermes/instance.json');
-let bagOnbellek = null;
-let bagDamga = 0;
+/* ═══ /bag/:kimlik — kümenin bellek metinleri (YEREL, 15.12.2026) ═════════════════════
+   Kaynak: ~/araclar/yildiz/sahne-bag-metin.json — sahne-veri.py üretir:
+     • canlı notlar : bellek.db tam metin
+     • arşiv        : 07.12 dışa aktarımının başlığı (70 kr) — tam metinler ~/yedek ile
+                      14.12'de silindi, Hindsight export zip'i yok.
+   Eski sürüm Hindsight Postgres'e (psql) soruyordu; o sunucu 10.12'de kaldırıldı → 500. */
+const BAG_METIN_YOL = path.join(SAHNE_KOK, 'sahne-bag-metin.json');
+let bagMetinOnbellek = null, bagMetinDamga = 0;
 
-function bagHaritasi() {
-  const damga = fs.statSync(BAG_YOL).mtimeMs;
-  if (!bagOnbellek || damga !== bagDamga) {
-    bagOnbellek = JSON.parse(fs.readFileSync(BAG_YOL, 'utf8'));
-    bagDamga = damga;
+function bagMetinHaritasi() {
+  let damga = 0;
+  try { damga = fs.statSync(BAG_METIN_YOL).mtimeMs; } catch { return null; }
+  if (!bagMetinOnbellek || damga !== bagMetinDamga) {
+    bagMetinOnbellek = JSON.parse(fs.readFileSync(BAG_METIN_YOL, 'utf8'));
+    bagMetinDamga = damga;
   }
-  return bagOnbellek.bag || {};
+  return bagMetinOnbellek.bag || {};
 }
 
-app.get('/bag/:kimlik', async (req, res) => {
+app.get('/bag/:kimlik', (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
-    const harita = bagHaritasi();
+    const harita = bagMetinHaritasi();
+    if (!harita) return res.status(503).json({ hata: 'bag metin indeksi yok — sahne-veri.py çalışmamış' });
     const kimlik = String(req.params.kimlik || '');
-    const uuids = harita[kimlik] || [];
-    if (!uuids.length) return res.status(404).json({ hata: 'küme bulunamadı', kimlik });
+    const liste = harita[kimlik] || [];
+    if (!liste.length) return res.status(404).json({ hata: 'küme bulunamadı', kimlik });
     const limit = Math.max(1, Math.min(Number(req.query.limit) || 5, 20));
-    const secili = uuids.slice(0, limit);
-    const liste = secili.map((u) => `'${String(u).replace(/'/g, "''")}'`).join(',');
-    const sql = `select id::text || E'\\t' || coalesce(text, '') from memory_units where id in (${liste})`;
-    const port = JSON.parse(fs.readFileSync(PG_ORNEK, 'utf8')).port || 5432;
-    const { stdout } = await execFileP(
-      PG_PSQL,
-      ['-h', '127.0.0.1', '-p', String(port), '-U', 'hindsight', '-d', 'hindsight', '-tAc', sql],
-      {
-        env: { ...process.env, PGPASSWORD: 'hindsight', PGOPTIONS: '-c default_transaction_read_only=on' },
-        timeout: 20000,
-        maxBuffer: 4 * 1024 * 1024,
-      },
-    );
-    const metinler = stdout
-      .split('\n')
-      .filter(Boolean)
-      .map((s) => s.split('\t').slice(1).join('\t').trim())
-      .filter(Boolean);
-    res.json({ bellekler: metinler, toplam: uuids.length, gosterilen: metinler.length });
+    return res.json({ bellekler: liste.slice(0, limit), toplam: liste.length, gosterilen: Math.min(limit, liste.length) });
   } catch (e) {
     res.status(500).json({ hata: String((e && e.message) || e).slice(0, 200) });
   }
