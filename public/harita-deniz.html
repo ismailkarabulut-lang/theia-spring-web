@@ -14,8 +14,9 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:
 .ada[data-status="warn"] .lamp{fill:var(--warn)}
 .ada[data-status="err"]  .lamp{fill:var(--err)}
 .ada[data-status="yok"]  .lamp{fill:#7d8798}
-.ada[data-status="err"]  .alarm{opacity:1}
-.alarm{fill:none;stroke:var(--err);opacity:0;stroke-width:2;animation:alarm 1.6s ease-out infinite}
+/* 15.12: alarm animasyonu sınıfın kendisindeydi → ok adalarda da halka dönüyordu (ölçüldü: 6/6 animationName=alarm) */
+.alarm{fill:none;stroke:var(--err);opacity:0;stroke-width:2}
+.ada[data-status="err"]  .alarm{opacity:1;animation:alarm 1.6s ease-out infinite}
 @keyframes alarm{from{transform:scale(.6);opacity:.7}to{transform:scale(1.5);opacity:0}}
 .etiket{font:600 15px system-ui,sans-serif;fill:#ffe9b0;text-anchor:middle;paint-order:stroke;stroke:#0a1220;stroke-width:4;stroke-linejoin:round;pointer-events:none}
 .alt{font:500 10px system-ui,sans-serif;fill:#9bb6d8;text-anchor:middle;paint-order:stroke;stroke:#0a1220;stroke-width:3}
@@ -73,7 +74,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:
 <rect x="-6000" y="330" width="6002" height="3000" fill="url(#seaU)"/>
 <rect x="1398" y="330" width="6002" height="3000" fill="url(#seaU)"/>
 <!-- ===== ARKAPLAN (kit ile) ===== -->
-<rect x="0" y="0" width="1400" height="340" fill="url(#sky)"/>
+<rect x="-6000" y="0" width="14000" height="340" fill="url(#sky)"/>
 <g id="gok">
   <!-- tepe küçük bulutlar -->
   <g filter="url(#bulut3)"><g fill="#f3e9dd" opacity="0.85"><ellipse cx="592" cy="86" rx="62" ry="13"/><circle cx="534" cy="82" r="15"/><circle cx="558" cy="75" r="13"/><circle cx="582" cy="73" r="14"/><circle cx="606" cy="73" r="16"/><circle cx="630" cy="76" r="16"/></g><g fill="#f5eee6" opacity="0.8"><ellipse cx="838" cy="66" rx="50" ry="11"/><circle cx="791" cy="62" r="14"/><circle cx="813" cy="56" r="14"/><circle cx="835" cy="55" r="14"/><circle cx="857" cy="56" r="12"/><circle cx="879" cy="60" r="11"/></g><g fill="#ffffff" opacity="0.45"><ellipse cx="700" cy="42" rx="70" ry="7"/><circle cx="634" cy="40" r="11"/><circle cx="660" cy="36" r="15"/><circle cx="686" cy="35" r="14"/><circle cx="712" cy="35" r="15"/><circle cx="738" cy="36" r="11"/><circle cx="764" cy="39" r="14"/></g></g>
@@ -93,7 +94,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:
   <ellipse cx="1080" cy="330" rx="360" ry="34" fill="#ffe2a8" opacity=".4" filter="url(#bulut)"/>
   <circle cx="1080" cy="290" r="240" fill="url(#sun)"/><circle cx="1080" cy="290" r="27" fill="#fff8dd"/>
 </g>
-<rect x="0" y="330" width="1400" height="700" fill="url(#sea)"/>
+<rect x="-6000" y="330" width="14000" height="700" fill="url(#sea)"/>
 <rect x="-6000" y="330" width="14000" height="24" fill="#ffd9a0" opacity=".25"/>
 <path d="M1040 340 L1130 340 L1290 1000 L900 1000Z" fill="url(#refl)" opacity=".6"/>
 
