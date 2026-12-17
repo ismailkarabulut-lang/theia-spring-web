@@ -641,6 +641,39 @@ app.post('/api/harita/sus', (req, res) => {
   res.json({ tamam: true, adet: temiz.length });
 });
 
+/* ---- harita: ada (adacık) konumları — süs modundan taşınır, kokpit okur ---- */
+const ADA_DOSYA = path.join(VERI_DIR, 'harita-adalar.json');
+
+function adaKonumOku() {
+  try {
+    const v = JSON.parse(fs.readFileSync(ADA_DOSYA, 'utf8'));
+    return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  } catch { return {}; }
+}
+
+app.get('/api/harita/adalar', (_req, res) => {
+  const a = adaKonumOku();
+  res.json({ adalar: a, adet: Object.keys(a).length });
+});
+
+app.post('/api/harita/adalar', (req, res) => {
+  const gelen = req.body && req.body.adalar;
+  if (!gelen || typeof gelen !== 'object' || Array.isArray(gelen)) {
+    return res.status(400).json({ hata: 'adalar nesnesi gerekli' });
+  }
+  const sinir = 3000;
+  const temiz = {};
+  for (const [id, k] of Object.entries(gelen).slice(0, 40)) {
+    if (!Array.isArray(k) || k.length !== 2 || !k.every((v) => Number.isFinite(v))) continue;
+    temiz[String(id).slice(0, 40)] = k.map((v) => Math.max(-sinir, Math.min(sinir, Math.round(Number(v)))));
+  }
+  try {
+    fs.mkdirSync(path.dirname(ADA_DOSYA), { recursive: true });
+    fs.writeFileSync(ADA_DOSYA, JSON.stringify(temiz, null, 1));
+  } catch (e) { return res.status(500).json({ hata: e.message }); }
+  res.json({ tamam: true, adet: Object.keys(temiz).length });
+});
+
 app.post('/api/harita/sus/gorsel', (req, res) => {
   const ad = String((req.body && req.body.ad) || 'gorsel');
   const veri = String((req.body && req.body.veri) || '');
@@ -1060,9 +1093,10 @@ function ehaAyristir() {
                     aciklama: m[2].trim(), kaynak: satirNo(i), dosya: 'ekosistem.md' });
     }
     if (bolum === 2) {
-      const m = l.match(/^- \*\*(Timer'lar|Uzun süreli servisler \(aktif\)|Kapalı \([\d.]+\)):\*\* (.*)$/);
+      const m = l.match(/^- \*\*(Timer'lar|Uzun süreli servisler \(aktif\)|Sistem servisleri \(aktif\)|Kapalı \([\d.]+\)):\*\* (.*)$/);
       if (m) {
-        const tur = m[1].startsWith('Timer') ? 'timer' : m[1].startsWith('Uzun') ? 'servis' : 'kapali';
+        const tur = m[1].startsWith('Timer') ? 'timer' : m[1].startsWith('Uzun') ? 'servis'
+          : m[1].startsWith('Sistem') ? 'sistem' : 'kapali';
         for (const parca of m[2].split('·')) {
           const t = parca.trim(); if (!t) continue;
           if (tur === 'kapali') {
@@ -1076,7 +1110,8 @@ function ehaAyristir() {
             if (pm) { /* port 8000/8188 zaten kendi açıklamasında kapalı */ }
           } else {
             ekle({ id: `${tur}:${ehaSlug(t)}`, ad: t, katman: tur,
-                   aciklama: tur === 'timer' ? 'systemd kullanıcı timer' : 'uzun süreli aktif servis',
+                   aciklama: tur === 'timer' ? 'systemd kullanıcı timer'
+                     : tur === 'sistem' ? 'sistem servisi (system-wide)' : 'uzun süreli aktif servis',
                    kaynak: satirNo(i), dosya: 'ekosistem.md' });
           }
         }

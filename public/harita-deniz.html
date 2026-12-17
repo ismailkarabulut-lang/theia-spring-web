@@ -272,8 +272,27 @@ function konumla(a){ if(!a._g)return;
   if(a._t2){a._t2.setAttribute("x",a.x); a._t2.setAttribute("y",a.y-a.s*112+12);}
 }
 const LS="theia-ada-konum-v2";
-function kaydet(){const o={};ADALAR.forEach(a=>o[a.id]=[Math.round(a.x),Math.round(a.y)]);try{localStorage.setItem(LS,JSON.stringify(o));}catch(e){}}
+const ADA_API="/api/harita/adalar";
+let adaImza="";
+function kaydet(){
+  const o={};ADALAR.forEach(a=>o[a.id]=[Math.round(a.x),Math.round(a.y)]);
+  try{localStorage.setItem(LS,JSON.stringify(o));}catch(e){}
+  adaImza=JSON.stringify(o);   // kendi yazdığımızı geri uygulamayalım
+  fetch(ADA_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({adalar:o})}).catch(()=>{});
+}
 function yukle(){ADALAR.forEach(a=>{a.dx=a.x;a.dy=a.y;});try{const o=JSON.parse(localStorage.getItem(LS)||"{}");ADALAR.forEach(a=>{if(o[a.id]){a.x=o[a.id][0];a.y=o[a.id][1];}});}catch(e){}}
+// sunucudaki (ortak) ada konumları — süs modundaki taşıma kokpite de yansısın
+function adaYukle(){
+  if(suruk) return;                       // sürükleme sırasında ezme
+  fetch(ADA_API,{cache:"no-store"}).then(r=>r.ok?r.json():null).then(v=>{
+    if(!v||!v.adalar) return;
+    const imza=JSON.stringify(v.adalar);
+    if(imza===adaImza) return;
+    if(suruk) return;                     // yanıt geciktiyse, sürükleme bittikten sonraki tura bırak
+    adaImza=imza;
+    ADALAR.forEach(a=>{const k=v.adalar[a.id]; if(k){a.x=k[0];a.y=k[1];konumla(a);}});
+  }).catch(()=>{});
+}
 function surukBasla(a,g,e){ if(e.button!==undefined&&e.button!==0)return;
   e.preventDefault(); const p=vbNokta(e);
   suruk={a,g,ox:p.x-a.x,oy:p.y-a.y};
@@ -354,10 +373,15 @@ function dongu(t){ kusCiz(t||0); requestAnimationFrame(dongu); }
 
 
 // ---- süs katmanı: süs modundan kaydedilen görseller (ayrı dosya: harita-sus.html) ----
+let susImza='';
 function susYukle(){
   if(new URLSearchParams(location.search).get('sus')==='0') return;
   fetch('/api/harita/sus').then(r=>r.ok?r.json():null).then(v=>{
-    const liste=v&&Array.isArray(v.ogeler)?v.ogeler:[];
+    if(!v) return;
+    const liste=Array.isArray(v.ogeler)?v.ogeler:[];
+    const imza=JSON.stringify(liste);
+    if(imza===susImza) return;   // değişiklik yok: yeniden çizmeye gerek yok
+    susImza=imza;
     let g=document.getElementById('susKatmani');
     if(!g){g=document.createElementNS(SVGNS,'g');g.setAttribute('id','susKatmani');S.appendChild(g);}
     g.innerHTML='';
@@ -376,6 +400,8 @@ susYukle();
 adaYerlestir();
 kusKur();
 canli(); setInterval(canli,4000);
+adaYukle(); setInterval(adaYukle,2000);   // ada konumları ortak: süs modundan taşınan kokpite gelsin
+setInterval(susYukle,2000);   // süs modundaki taşıma/ekleme/silme canlı yansısın
 requestAnimationFrame(dongu);
 </script>
 

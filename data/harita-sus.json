@@ -3,58 +3,82 @@
   {
    "id": "palm-patron",
    "dosya": "/palmiye.svg",
-   "x": 492,
-   "y": 227.2,
-   "w": 80.6,
-   "h": 120.9
+   "x": 499.3,
+   "y": 370.9,
+   "w": 129.5,
+   "h": 194.2
   },
   {
    "id": "palm-hermes",
    "dosya": "/palmiye.svg",
-   "x": 97.8,
-   "y": 533.5,
-   "w": 57,
-   "h": 85.6
+   "x": 789,
+   "y": 84,
+   "w": 212.1,
+   "h": 318.5
   },
   {
    "id": "palm-theia",
    "dosya": "/palmiye.svg",
-   "x": 1003,
-   "y": 531.8,
+   "x": 829.2,
+   "y": 356.7,
    "w": 58.9,
    "h": 88.3
   },
   {
    "id": "palm-datacenter",
    "dosya": "/palmiye.svg",
-   "x": 147.4,
-   "y": 816.8,
-   "w": 53.3,
-   "h": 80
+   "x": 803.4,
+   "y": 470,
+   "w": 79.8,
+   "h": 119.9
   },
   {
    "id": "palm-connection",
    "dosya": "/palmiye.svg",
-   "x": 977.4,
-   "y": 816.8,
-   "w": 53.3,
-   "h": 80
+   "x": 1231.2,
+   "y": 159.6,
+   "w": 160.6,
+   "h": 241
   },
   {
    "id": "palm-archive",
    "dosya": "/palmiye.svg",
-   "x": 572,
-   "y": 845.2,
-   "w": 49.6,
-   "h": 74.4
+   "x": 553.5,
+   "y": 469.3,
+   "w": 77.2,
+   "h": 115.8
   },
   {
    "id": "syubefy",
    "dosya": "/sus/kirpik-mxnnc4s6.png",
-   "x": 487.9,
-   "y": 451.8,
+   "x": 1143.5,
+   "y": 371.1,
    "w": 75.4,
    "h": 74.4
+  },
+  {
+   "id": "sx3g1k6",
+   "dosya": "/sus/47f2c33fa118f747b81a5662658e93-mxoedztp.png",
+   "x": 1195.9,
+   "y": 250.3,
+   "w": 58.3,
+   "h": 92.9
+  },
+  {
+   "id": "sm0xlkj",
+   "dosya": "/sus/da-2-mxogidmg.png",
+   "x": 1195.9,
+   "y": 328.7,
+   "w": 120,
+   "h": 119.4
+  },
+  {
+   "id": "si5kmj8",
+   "dosya": "/sus/kirpik-mxogjmvy.png",
+   "x": 839.9,
+   "y": 369.2,
+   "w": 103,
+   "h": 102.5
   }
  ]
 }

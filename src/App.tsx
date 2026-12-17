@@ -108,7 +108,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sectorParam = params.get('sector') as SectorTab | null;
-      if (sectorParam && ['harita', 'sahne', 'sistem', 'security', 'terminal', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
+      if (sectorParam && ['harita', 'sahne', 'sistem', 'ekosistem', 'security', 'terminal', 'kasa', 'kullanim', 'persona', 'icses'].includes(sectorParam)) {
         setActiveSector(sectorParam);
       }
     }
@@ -339,7 +339,7 @@ export default function App() {
       />
 
       {/* Main Mission Viewport */}
-      <main className={activeSector === 'harita' || activeSector === 'sahne' ? 'w-full' : 'grow max-w-[1440px] w-full mx-auto px-3 sm:px-4 py-4 sm:py-6'}>
+      <main className={activeSector === 'harita' || activeSector === 'sahne' || activeSector === 'ekosistem' ? 'w-full' : 'grow max-w-[1440px] w-full mx-auto px-3 sm:px-4 py-4 sm:py-6'}>
         {activeSector === 'harita' && (
           <div className="w-full bg-black">
             <iframe
@@ -357,6 +357,18 @@ export default function App() {
             <iframe
               src="/sahne"
               title="Theia Sahne — canlı bellek evreni"
+              allow="fullscreen"
+              allowFullScreen
+              className="w-full h-[calc(100vh-150px)] min-h-[560px] block"
+            />
+          </div>
+        )}
+
+        {activeSector === 'ekosistem' && (
+          <div className="w-full bg-black">
+            <iframe
+              src="/ekosistem-harita.html"
+              title="Theia Ekosistem Haritası"
               allow="fullscreen"
               allowFullScreen
               className="w-full h-[calc(100vh-150px)] min-h-[560px] block"

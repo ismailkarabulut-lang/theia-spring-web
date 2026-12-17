@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { StatusPill } from './StatusPill';
 import { formatTurkishNumber } from '../utils/telemetry';
-import { Activity, ShieldAlert, Cpu, Terminal, Volume2, VolumeX, Pause, Play, Orbit, Globe, BookOpen, BarChart3, UserRound, Zap, Brain } from 'lucide-react';
+import { Activity, ShieldAlert, Cpu, Terminal, Volume2, VolumeX, Pause, Play, Orbit, Globe, BookOpen, BarChart3, UserRound, Zap, Brain, Network } from 'lucide-react';
 
-export type SectorTab = 'harita' | 'sahne' | 'sistem' | 'security' | 'terminal' | 'kasa' | 'kullanim' | 'persona' | 'icses';
+export type SectorTab = 'harita' | 'sahne' | 'sistem' | 'ekosistem' | 'security' | 'terminal' | 'kasa' | 'kullanim' | 'persona' | 'icses';
 
 interface CockpitHeaderProps {
   activeSector: SectorTab;
@@ -89,39 +89,45 @@ export const CockpitHeader: React.FC<CockpitHeaderProps> = ({
       icon: <Orbit className="w-3.5 h-3.5" />,
     },
     {
+      id: 'ekosistem',
+      label: 'EKOSİSTEM',
+      sectorCode: 'SEKTÖR 04',
+      icon: <Network className="w-3.5 h-3.5" />,
+    },
+    {
       id: 'security',
       label: 'OLAY GÜNLÜĞÜ',
-      sectorCode: 'SEKTÖR 04',
+      sectorCode: 'SEKTÖR 05',
       icon: <ShieldAlert className="w-3.5 h-3.5" />,
     },
     {
       id: 'terminal',
       label: 'SOHBET',
-      sectorCode: 'SEKTÖR 05',
+      sectorCode: 'SEKTÖR 06',
       icon: <Terminal className="w-3.5 h-3.5" />,
     },
     {
       id: 'icses',
       label: 'İÇ SES',
-      sectorCode: 'SEKTÖR 06',
+      sectorCode: 'SEKTÖR 07',
       icon: <Brain className="w-3.5 h-3.5" />,
     },
     {
       id: 'kasa',
       label: 'YOLDAŞ KILAVUZU',
-      sectorCode: 'SEKTÖR 07',
+      sectorCode: 'SEKTÖR 08',
       icon: <BookOpen className="w-3.5 h-3.5" />,
     },
     {
       id: 'kullanim',
       label: 'KULLANIM',
-      sectorCode: 'SEKTÖR 08',
+      sectorCode: 'SEKTÖR 09',
       icon: <BarChart3 className="w-3.5 h-3.5" />,
     },
     {
       id: 'persona',
       label: 'PERSONA',
-      sectorCode: 'SEKTÖR 09',
+      sectorCode: 'SEKTÖR 10',
       icon: <UserRound className="w-3.5 h-3.5" />,
     },
   ];
