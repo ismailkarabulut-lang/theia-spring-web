@@ -1054,6 +1054,8 @@ const EHA_DOSYALAR = {
   hooks: path.join(EHA_EV, 'Masaüstü', 'calisan-hook-skill.md'),
   pluginler: path.join(EHA_EV, 'Masaüstü', 'calisan-plugin-uygulama.md'),
 };
+/* ekosistem-tara.py'nin canlıdan ürettiği otomatik düğümler (md'de karşılığı olmayanlar) */
+const EHA_OTO = path.join(EHA_EV, '.hermes', 'ekosistem-oto.json');
 
 const ehaSade = (s) => (s || '')
   .toLocaleLowerCase('tr')
@@ -1351,10 +1353,22 @@ function ehaStatik() {
   let imza = 'yok';
   try {
     imza = Object.values(EHA_DOSYALAR).map(f => { const s = fs.statSync(f); return f + ':' + s.mtimeMs + ':' + s.size; }).join('|');
+    try { const s = fs.statSync(EHA_OTO); imza += '|oto:' + s.mtimeMs + ':' + s.size; } catch (e) { imza += '|oto:yok'; }
   } catch (e) { return { ..._ehaSon, hata: 'kaynak dosya okunamadı: ' + (e.message || e) }; }
   if (imza === _ehaSon.imza && _ehaSon.dugumler.length) return _ehaSon;
   try {
     const v = ehaAyristir();
+    /* otomatik düğümler: ekosistem-tara.py'nin canlıdan ürettiği, md'de olmayan öğeler */
+    try {
+      const oto = JSON.parse(fs.readFileSync(EHA_OTO, 'utf8'));
+      const ids = new Set(v.dugumler.map(d => d.id));
+      for (const d of (oto.dugumler || [])) {
+        if (!d || !d.id || ids.has(d.id)) continue;
+        v.dugumler.push({ id: d.id, ad: d.ad, katman: d.katman, aciklama: d.aciklama || '',
+                          kaynak: 'ekosistem-tara.py', dosya: 'oto', auto: true, not: !!d.not });
+        ids.add(d.id);
+      }
+    } catch (e) { /* oto dosyası yoksa sessiz geç */ }
     const ozet = crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex').slice(0, 12);
     _ehaSon = { imza, dugumler: v.dugumler, kenarlar: v.kenarlar, ozet, hata: null };
   } catch (e) {
